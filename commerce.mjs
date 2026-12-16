@@ -98,7 +98,7 @@ export async function history(q, id, status) {
       "Order #" + id + " · " + status,
     );
 }
-export async function quote(q, uid, items, code) {
+export async function quote(q, items) {
   check(
     Array.isArray(items) && items.length && items.length <= 60,
     "Your bag is empty",
@@ -125,59 +125,18 @@ export async function quote(q, uid, items, code) {
     lines.push({ ...p, variant, qty });
     subtotal += p.price * qty;
   }
-  let discount = 0,
-    coupon = null;
-  if (code) {
-    let [c] = await q(
-      "select * from coupons where active and name=$1 for update",
-      code.trim().toUpperCase(),
-    );
-    check(c, "Unknown coupon");
-    let d = c.data,
-      now = Date.now();
-    let [n] = await q(
-      "select count(*) used,count(*) filter(where uid=$2) mine from coupon_usage where coupon=$1",
-      c.id,
-      uid,
-    );
-    check(
-      subtotal >= Number(d.min || 0) &&
-        (!d.start || Date.parse(d.start) <= now) &&
-        (!d.end || Date.parse(d.end) + 86400000 > now) &&
-        (!d.limit || n.used * 1 < +d.limit) &&
-        (!d.per || n.mine * 1 < +d.per),
-      "Coupon conditions not met",
-    );
-    discount = Math.min(
-      subtotal - 1,
-      Number(d.cap || subtotal),
-      Math.round(+d.fixed || (subtotal * d.percent) / 100),
-    );
-    coupon = c.id;
-  }
-  let shipping = subtotal >= 50 ? 0 : 5,
-    total = subtotal - discount + shipping;
-  check(Number.isSafeInteger(total) && total > 0 && discount >= 0);
-  let gst =
+  const shipping = subtotal >= 50 ? 0 : 5;
+  const total = subtotal + shipping;
+  check(Number.isSafeInteger(total) && total > 0);
+  const gst =
     Math.round(
-      ((lines.reduce(
-        (a, l) => a + (l.price * l.qty * (+l.gst || 0)) / (100 + (+l.gst || 0)),
+      lines.reduce(
+        (sum, l) =>
+          sum + (l.price * l.qty * (+l.gst || 0)) / (100 + (+l.gst || 0)),
         0,
-      ) *
-        (subtotal - discount)) /
-        subtotal) *
-        100,
+      ) * 100,
     ) / 100;
-  return {
-    currency: "USD",
-    subtotal,
-    discount,
-    shipping,
-    gst,
-    total,
-    lines,
-    coupon,
-  };
+  return { currency: "USD", subtotal, shipping, gst, total, lines };
 }
 export async function place(q, uid, b) {
   await q("select id from users where id=$1 for update", uid);
@@ -197,7 +156,7 @@ export async function place(q, uid, b) {
       /^\d{10}$/.test(a.phone),
     "Check delivery details",
   );
-  let bill = await quote(q, uid, b.items, b.code);
+  let bill = await quote(q, b.items);
   check(b.total === bill.total, "Total changed. Review your bag.");
   let [o] = await q(
     "insert into orders(uid,total,nonce,data) values($1,$2,$3,$4) returning *",
@@ -214,13 +173,6 @@ export async function place(q, uid, b) {
       l.qty,
       l.price,
       json(l),
-    );
-  if (bill.coupon)
-    await q(
-      "insert into coupon_usage(coupon,oid,uid) values($1,$2,$3)",
-      bill.coupon,
-      o.id,
-      uid,
     );
   await q("insert into payments(oid) values($1)", o.id);
   await history(q, o.id, o.status);
@@ -249,7 +201,6 @@ export async function place(q, uid, b) {
 export async function cancelPending(q, o) {
   check(o?.status === "Pending Payment", "Check order status");
   await q("update payments set status='Cancelled' where oid=$1", o.id);
-  await q("delete from coupon_usage where oid=$1", o.id);
   await history(q, o.id, "Cancelled");
 }
 export async function settle(q, o, p) {

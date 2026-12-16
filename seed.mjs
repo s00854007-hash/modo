@@ -10,7 +10,7 @@ await tx(async (q) => {
   if (!(await q("select id from roles")).length) {
     for (let [name, rights] of Object.entries({
       "Super Admin": "all",
-      "Product Manager": "products categories brands coupons reviews settings",
+      "Product Manager": "products categories brands reviews settings",
       "Order Manager": "orders payments refunds returns shipping",
       "Inventory Manager": "inventory",
       "Support Staff": "customers orders_read returns_read reviews",
@@ -132,10 +132,6 @@ await tx(async (q) => {
         );
     }
     await q(
-      "insert into coupons(name,data) values('WELCOME10',$1)",
-      JSON.stringify({ percent: 10, min: 50, cap: 10, per: 1 }),
-    );
-    await q(
       "insert into website_banners(name,data) values('Home',$1)",
       JSON.stringify({
         title: "The Summer Edit",
@@ -154,8 +150,6 @@ await tx(async (q) => {
       ('MO6',1299,1999,16,24),('MO7',2299,2999,28,36))
     v(sku,old_price,old_original,usd,list_price)
     where p.sku=v.sku and p.price=v.old_price and p.original=v.old_original`);
-  await q(`update coupons set data=data || '{"min":50,"cap":10}'::jsonb
-    where name='WELCOME10' and data='{"percent":10,"min":999,"cap":500,"per":1}'::jsonb`);
   let { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD?.length >= 12)
     await q(

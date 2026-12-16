@@ -182,7 +182,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
     } else await q("update users set verified=true where id=$1", s.uid);
     return {};
   }
-  if (action === "quote") return quote(q, u?.id || 0, items, b.code);
+  if (action === "quote") return quote(q, items);
   check(u, "Please sign in");
   if (staff) {
     check(u.rights, "Staff access required");
@@ -409,6 +409,23 @@ export default async function handler(req, res) {
     if (env.VERCEL && !env.DATABASE_URL) {
       if (action === "catalog") return res.json(require("../../preview.json"));
       if (action === "me") return res.json({});
+      if (action === "quote") {
+        const { products } = require("../../preview.json");
+        const rows = products.flatMap((p) =>
+          p.variants.map((v) => ({
+            variant: v.id,
+            price: p.price,
+            available: v.stock,
+            gst: p.data.gst,
+          })),
+        );
+        return res.json(
+          await quote(
+            async (_, id) => rows.filter((row) => row.variant === id),
+            JSON.parse(raw.toString()).items,
+          ),
+        );
+      }
       check(false, "Store preview · accounts and checkout are unavailable");
     }
     let result = await tx((q) =>

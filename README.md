@@ -10,7 +10,7 @@ Use Node 24 and npm. From the project root in PowerShell run
     npm.cmd run seed
     npm.cmd run dev -- --hostname 127.0.0.1 --port 3010
 
-Open http://127.0.0.1:3010 and http://127.0.0.1:3010/admin. Without DATABASE_URL the seed and development server use PostgreSQL through PGlite in .data. Only run one process on this directory at a time. Stop the server before reseeding. The schema is in migration.sql. The seed applies it and inserts the sample catalog, five roles, permissions, homepage and WELCOME10 coupon on an empty installation. Products and categories can then be edited in admin.
+Open http://127.0.0.1:3010 and http://127.0.0.1:3010/admin. Without DATABASE_URL the seed and development server use PostgreSQL through PGlite in .data. Only run one process on this directory at a time. Stop the server before reseeding. The schema is in migration.sql. The seed applies it and inserts the sample catalog, five roles, permissions and homepage on an empty installation. Products and categories can then be edited in admin.
 
 ### Staff access
 
@@ -18,7 +18,7 @@ There is no default staff password. Before seeding, copy .env.example to .env.lo
 
 ### Customer trial
 
-Register with a password of 10 or more characters. In development without Resend, follow Verify locally and press Continue, then sign in. Reset links appear in the server console. Do not expose this development mode publicly. Add a variant to the bag, apply WELCOME10 on a subtotal of at least $50, enter a 10-digit phone and six-digit PIN, and follow checkout. Without a Cashfree key, development offers explicit success and failure simulation. No funds move. Retry or cancel unpaid orders in Account. The latest saved address is the default. Totals use whole USD, $5 shipping below $50 and illustrative GST included in line prices. Replace sample rates, prices, marketing copy and policies before launch.
+Register with a password of 10 or more characters. In development without Resend, follow Verify locally and press Continue, then sign in. Reset links appear in the server console. Do not expose this development mode publicly. Add a variant to the bag, enter a 10-digit phone and six-digit PIN, and follow checkout. Without a Cashfree key, development offers explicit success and failure simulation. No funds move. Retry or cancel unpaid orders in Account. The latest saved address is the default. Totals use whole USD, $5 shipping below $50 and illustrative GST included in line prices. Replace sample rates, prices, marketing copy and policies before launch.
 
 ### Operations
 

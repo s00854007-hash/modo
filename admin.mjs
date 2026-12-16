@@ -16,7 +16,6 @@ export async function admin(q, user, b) {
       movements: "select * from inventory_movements",
       orders: ordersSQL,
       customers: "select id,email,name,active,verified,created,data from users",
-      coupons: "select * from coupons",
       reviews: "select * from product_reviews",
       settings: "select * from website_banners",
       staff: "select * from user_roles",
@@ -42,16 +41,7 @@ export async function admin(q, user, b) {
     json({ id, action, fields: d }),
   );
   if (action === "delete") {
-    check(
-      [
-        "products",
-        "categories",
-        "brands",
-        "coupons",
-        "reviews",
-        "staff",
-      ].includes(k),
-    );
+    check(["products", "categories", "brands", "reviews", "staff"].includes(k));
     if (k === "products") {
       await q("delete from product_images where product=$1", id);
       await q(
@@ -218,9 +208,8 @@ export async function admin(q, user, b) {
     if (id) await q("update brands set name=$2 where id=$1", id, d.name);
     else await q("insert into brands(name) values($1)", d.name);
   } else {
-    check(["categories", "coupons"].includes(k) && d.name);
+    check(k === "categories" && d.name);
     let { name, active, parent, ...data } = d;
-    if (k === "coupons") name = name.toUpperCase();
     let [row] = await q(
       `insert into ${k}(id,name,active,data) values(coalesce($1,nextval('${k}_id_seq')),$2,$3,$4) on conflict(id) do update set name=$2,active=$3,data=$4 returning id`,
       id || null,

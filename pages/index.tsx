@@ -63,7 +63,6 @@ export default function Home() {
     [qty, Y] = state(1),
     [photo, P] = state(0),
     [bill, G] = state<any>(),
-    [code, C] = state(""),
     [addr, Z] = state<any>({}),
     [nonce, J] = state(""),
     [test, E] = state<any>(),
@@ -119,18 +118,17 @@ export default function Home() {
     let live = true;
     G(null);
     if (count)
-      api("quote", { items, code })
+      api("quote", { items })
         .then((x) => live && G(x))
         .catch((e) => {
           if (live) {
             N(e.message);
-            if (code) C("");
           }
         });
     return () => {
       live = false;
     };
-  }, [route, items, code]);
+  }, [route, items]);
   function save(lines: any[], wishlist = wish, msg = "") {
     return run(async () => {
       if (user) await api("cart", { items: lines, wishlist });
@@ -388,7 +386,6 @@ export default function Home() {
   }
   async function result(o: any) {
     E(null);
-    C("");
     J("");
     await load();
     go("result/" + o.id);
@@ -733,18 +730,7 @@ export default function Home() {
             </div>
             {!!count && (
               <div className="panel">
-                <form
-                  className="row"
-                  onSubmit={(e) => C(String(values(e).code))}
-                >
-                  <input
-                    name="code"
-                    placeholder="Coupon code"
-                    defaultValue={code}
-                  />
-                  <button>Apply</button>
-                </form>
-                {code && <button onClick={() => C("")}>Remove {code} ×</button>}
+                <h3>Order summary</h3>
                 {bill && <Totals bill={bill} />}
                 {page === "summary" && (
                   <>
@@ -758,7 +744,8 @@ export default function Home() {
                   </>
                 )}
                 <Button
-                  disabled={!bill || busy}
+                  className="w-full"
+                  disabled={db.preview || !bill || busy}
                   onClick={() => {
                     if (!user) return go("login");
                     if (page === "bag") return go("info");
@@ -769,7 +756,6 @@ export default function Home() {
                       pay(
                         await api("place", {
                           items,
-                          code,
                           address: addr,
                           total: bill.total,
                           nonce: key,

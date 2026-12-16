@@ -98,7 +98,7 @@ export function Totals({ bill: b }: any) {
     <div className="border-y py-3 my-3">
       {Object.entries({
         Subtotal: b.subtotal,
-        Discount: -b.discount,
+        ...(b.discount ? {Discount: -b.discount} : {}),
         Delivery: b.shipping,
         "Included GST": b.gst,
         Total: b.total,

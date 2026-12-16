@@ -10,12 +10,11 @@ const forms: any = {
   customers: "active",
   reviews: "active",
   orders: "status courier tracking amount",
-  coupons: "name percent fixed min cap start end limit per active",
   staff: "uid role",
   settings:
     "title subtitle image contact social about terms privacy returns shipping",
 };
-const create = ["products", "categories", "brands", "coupons", "staff"];
+const create = ["products", "categories", "brands", "staff"];
 const labels: any = {
   stock: "Opening stock per new variant",
   variants: "Variants · comma separated, additions only",
