@@ -3,36 +3,81 @@ export const json = JSON.stringify;
 export function check(x, msg = "Invalid request") {
   if (!x) throw Object.assign(Error(msg), { safe: true });
 }
-export function verify(secret, raw, sig) {
+export const env = process.env;
+export const demo = () => env.NODE_ENV !== "production" && !env.CASHFREE_APP_ID;
+export const mode = () =>
+  env.CASHFREE_MODE === "production" ? "production" : "sandbox";
+export function verify(raw, headers) {
+  const stamp = headers["x-webhook-timestamp"],
+    sig = headers["x-webhook-signature"];
   check(
-    secret &&
-      typeof sig === "string" &&
-      /^[a-f0-9]{64}$/.test(sig) &&
-      timingSafeEqual(
-        createHmac("sha256", secret).update(raw).digest(),
-        Buffer.from(sig, "hex"),
-      ),
-    "Signature rejected",
+    env.CASHFREE_SECRET_KEY &&
+      typeof stamp === "string" &&
+      /^\d+$/.test(stamp) &&
+      typeof sig === "string",
+    "Missing signature",
+  );
+  const expected = createHmac("sha256", env.CASHFREE_SECRET_KEY)
+    .update(stamp)
+    .update(raw)
+    .digest();
+  const actual = Buffer.from(sig, "base64");
+  check(
+    actual.length === expected.length && timingSafeEqual(actual, expected),
+    "Invalid signature",
   );
 }
-export const env = process.env;
-export const demo = () => env.NODE_ENV !== "production" && !env.RAZORPAY_KEY_ID;
-export async function gateway(path, body) {
-  let r = await fetch("https://api.razorpay.com/v1/" + path, {
-    headers: {
-      Authorization:
-        "Basic " +
-        Buffer.from(
-          env.RAZORPAY_KEY_ID + ":" + env.RAZORPAY_KEY_SECRET,
-        ).toString("base64"),
-      "Content-Type": "application/json",
-    },
+export async function gateway(path, body, key) {
+  check(
+    env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY,
+    "Cashfree not configured",
+  );
+  const url =
+    mode() === "production"
+      ? "https://api.cashfree.com/pg/"
+      : "https://sandbox.cashfree.com/pg/";
+  const r = await fetch(url + path, {
     method: body ? "POST" : "GET",
+    headers: {
+      "x-client-id": env.CASHFREE_APP_ID,
+      "x-client-secret": env.CASHFREE_SECRET_KEY,
+      "x-api-version": "2025-01-01",
+      "Content-Type": "application/json",
+      ...(key ? { "x-idempotency-key": key } : {}),
+    },
     body: json(body),
     signal: AbortSignal.timeout(12000),
   });
-  check(r.ok, "Gateway unavailable. Check order status before retrying.");
+  check(r.ok, "Cashfree unavailable. Check your order before retrying.");
   return r.json();
+}
+export function cardPayment(p) {
+  check(
+    p.cf_payment_id &&
+      (p.payment_method?.card ||
+        ["credit_card", "debit_card", "card"].includes(p.payment_group)),
+    "Card payment required",
+  );
+  return {
+    order_id: p.order_id,
+    id: String(p.cf_payment_id),
+    amount: p.payment_amount,
+    currency: p.payment_currency,
+    method: "Card · Cashfree",
+    status:
+      p.payment_status === "SUCCESS"
+        ? "captured"
+        : ["FAILED", "USER_DROPPED", "CANCELLED"].includes(p.payment_status)
+          ? "failed"
+          : "pending",
+  };
+}
+export function refundStatus(s) {
+  return s === "SUCCESS"
+    ? "processed"
+    : ["FAILED", "CANCELLED"].includes(s)
+      ? "failed"
+      : "pending";
 }
 export async function history(q, id, status) {
   await q("update orders set status=$2 where id=$1", id, status);
@@ -123,7 +168,16 @@ export async function quote(q, uid, items, code) {
         subtotal) *
         100,
     ) / 100;
-  return { currency:"USD", subtotal, discount, shipping, gst, total, lines, coupon };
+  return {
+    currency: "USD",
+    subtotal,
+    discount,
+    shipping,
+    gst,
+    total,
+    lines,
+    coupon,
+  };
 }
 export async function place(q, uid, b) {
   await q("select id from users where id=$1 for update", uid);
@@ -170,15 +224,25 @@ export async function place(q, uid, b) {
     );
   await q("insert into payments(oid) values($1)", o.id);
   await history(q, o.id, o.status);
-  o.gateway = demo()
-    ? "demo_" + o.id
-    : (
-        await gateway("orders", {
-          amount: o.total * 100,
-          currency: "USD",
-          receipt: String(o.id),
-        })
-      ).id;
+  o.gateway = demo() ? "demo_" + o.id : "modo_" + b.nonce.replaceAll("-", "");
+  if (!demo()) {
+    const order = await gateway(
+      "orders",
+      {
+        order_id: o.gateway,
+        order_amount: o.total,
+        order_currency: "USD",
+        customer_details: {
+          customer_id: "user_" + uid,
+          customer_phone: String(a.phone),
+        },
+        order_meta: { payment_methods: "cc,dc" },
+      },
+      b.nonce,
+    );
+    check(order.order_id === o.gateway && order.payment_session_id);
+    o.session = order.payment_session_id;
+  }
   await q("update orders set gateway=$1 where id=$2", o.gateway, o.id);
   return o;
 }
@@ -191,8 +255,9 @@ export async function cancelPending(q, o) {
 export async function settle(q, o, p) {
   check(
     p.order_id === o.gateway &&
-      o.data.currency === "USD" && p.currency === "USD" &&
-      p.amount === o.total * 100 &&
+      o.data.currency === "USD" &&
+      p.currency === "USD" &&
+      p.amount === o.total &&
       p.id,
   );
   if (o.status === "Cancelled" && p.status === "captured") {
@@ -269,9 +334,22 @@ export async function refund(q, o, amount) {
       +used + amount <= o.total,
     "Refund exceeds balance",
   );
-  let r = demo()
-    ? { id: crypto.randomUUID(), status: "processed" }
-    : await gateway("payments/" + p.pid + "/refund", { amount: amount * 100 });
+  let r = { id: crypto.randomUUID(), status: "processed" };
+  if (!demo()) {
+    check(o.gateway.startsWith("modo_"));
+    const [{ n }] = await q(
+      "select count(*) n from refunds where oid=$1",
+      o.id,
+    );
+    const rid = "refund_" + o.id + "_" + n;
+    const response = await gateway("orders/" + o.gateway + "/refunds", {
+      refund_id: rid,
+      refund_amount: amount,
+      refund_note: "Store refund",
+    });
+    check(response.refund_id === rid && response.refund_amount === amount);
+    r = { id: rid, status: refundStatus(response.refund_status) };
+  }
   await q(
     "insert into refunds(oid,rid,amount,status) values($1,$2,$3,$4)",
     o.id,

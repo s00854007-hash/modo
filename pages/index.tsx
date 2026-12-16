@@ -365,24 +365,26 @@ export default function Home() {
       E(o);
       return;
     }
-    if (!(window as any).Razorpay)
+    if (!(window as any).Cashfree)
       await new Promise((ok, no) => {
         let s = document.createElement("script");
-        s.src = "https://checkout.razorpay.com/v1/checkout.js";
+        s.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
         s.onload = ok;
         s.onerror = () => no(Error("Cannot load checkout"));
         document.body.append(s);
       });
-    new (window as any).Razorpay({
-      ...o,
-      name: "Modo",
-      handler: (x: any) =>
-        run(async () => {
-          await api("pay", { id: o.id, ...x });
-          await result(o);
-        }),
-      modal: { ondismiss: () => run(() => result(o)) },
-    }).open();
+    const checkout = (window as any).Cashfree({ mode: o.mode });
+    const response = await checkout.checkout({
+      paymentSessionId: o.session,
+      redirectTarget: "_modal",
+    });
+    try {
+      await api("pay", { id: o.id });
+    } finally {
+      await result(o);
+    }
+    if (response?.error)
+      N("Card checkout did not complete. Check your order status.");
   }
   async function result(o: any) {
     E(null);
@@ -751,7 +753,7 @@ export default function Home() {
                     <p>
                       {db.demo
                         ? "Local simulation"
-                        : "Razorpay · Pay in USD"}
+                        : "Credit or debit card · Cashfree · USD"}
                     </p>
                   </>
                 )}
@@ -969,7 +971,10 @@ export default function Home() {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <div className="promo">
-          <Truck size={16} /> {db.preview ? "USD prices · Checkout unavailable" : "Free delivery on orders of $50 and above"}
+        <Truck size={16} />{" "}
+        {db.preview
+          ? "USD prices · Checkout unavailable"
+          : "Free delivery on orders of $50 and above"}
       </div>
       <header>
         <div className="wrap top">
@@ -1084,7 +1089,7 @@ export default function Home() {
             ) : (
               <>
                 <h2>Local payment simulation</h2>
-                <p>No money will move. {money(test.amount / 100)}</p>
+                <p>No money will move. {money(test.amount)}</p>
                 {[false, true].map((fail) => (
                   <Button
                     key={String(fail)}

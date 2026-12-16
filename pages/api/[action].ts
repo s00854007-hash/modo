@@ -9,6 +9,9 @@ import {
   settle,
   syncRefund,
   verify,
+  mode,
+  cardPayment,
+  refundStatus,
   gateway,
   cancelPending,
 } from "../../commerce.mjs";
@@ -33,30 +36,31 @@ async function run(q, req, res, action, b, raw) {
   );
   let { id, items = [], password, email, token } = b;
   if (action === "webhook") {
-    verify(env.WEBHOOK_SECRET, raw, req.headers["x-razorpay-signature"]);
-    let p = b.payload.payment?.entity,
-      r = b.payload.refund?.entity;
-    if (
-      ["payment.captured", "payment.failed", "order.paid"].includes(b.event)
-    ) {
-      let [o] = await q(
+    const { order, payment, refund } = b.data || {};
+    if (payment && order) {
+      const [o] = await q(
         "select * from orders where gateway=$1 for update",
-        p.order_id,
+        order.order_id,
+      );
+      check(
+        o && order.order_currency === "USD" && order.order_amount === o.total,
+      );
+      const attempt = cardPayment({ ...payment, order_id: order.order_id });
+      if (attempt.status !== "pending") await settle(q, o, attempt);
+    } else if (refund) {
+      const [o] = await q(
+        "select o.* from orders o join refunds r on r.oid=o.id where r.rid=$1 and o.gateway=$2 and r.amount=$3 for update",
+        refund.refund_id,
+        refund.order_id,
+        refund.refund_amount,
       );
       check(o);
-      await settle(q, o, p);
-    } else if (r && ["refund.processed", "refund.failed"].includes(b.event)) {
-      let [o] = await q(
-        "select o.* from orders o join refunds r on r.oid=o.id where r.rid=$1 for update",
-        r.id,
+      const changed = await q(
+        "update refunds set status=$2 where rid=$1 and status!='processed' and status!=$2 returning id",
+        refund.refund_id,
+        refundStatus(refund.refund_status),
       );
-      check(o);
-      await q(
-        "update refunds set status=$2 where rid=$1 and status!='processed'",
-        r.id,
-        r.status,
-      );
-      await syncRefund(q, o);
+      if (changed.length) await syncRefund(q, o);
     }
     return {};
   }
@@ -318,13 +322,20 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       action === "place"
         ? await place(q, uid, b)
         : (await q("select * from orders where id=$1 and uid=$2", id, uid))[0];
-    check(o?.status === "Pending Payment" && o.data.currency === "USD", "Check order history");
+    check(
+      o?.status === "Pending Payment" && o.data.currency === "USD",
+      "Check order history",
+    );
     return {
       id: o.id,
-      key: env.RAZORPAY_KEY_ID,
+      mode: mode(),
+      session: demo()
+        ? null
+        : o.session ||
+          (await gateway("orders/" + o.gateway)).payment_session_id,
       currency: "USD",
       order_id: o.gateway,
-      amount: o.total * 100,
+      amount: o.total,
     };
   } else if (action === "cancel") {
     let [o] = await q(
@@ -346,20 +357,19 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         status: b.fail ? "failed" : "captured",
         order_id: o.gateway,
         currency: "USD",
-        amount: o.total * 100,
+        amount: o.total,
         method: "Simulation",
       });
     else {
-      verify(
-        env.RAZORPAY_KEY_SECRET,
-        o.gateway + "|" + b.razorpay_payment_id,
-        b.razorpay_signature,
-      );
-      await settle(
-        q,
-        o,
-        await gateway("payments/" + encodeURIComponent(b.razorpay_payment_id)),
-      );
+      check(o.gateway.startsWith("modo_"));
+      const attempts = await gateway("orders/" + o.gateway + "/payments");
+      check(Array.isArray(attempts));
+      const p =
+        attempts.find((x) => x.payment_status === "SUCCESS") || attempts[0];
+      if (p) {
+        const payment = cardPayment(p);
+        if (payment.status !== "pending") await settle(q, o, payment);
+      }
     }
   } else check(false);
   return {};
@@ -371,7 +381,9 @@ export default async function handler(req, res) {
     check(req.method === "POST");
     if (action !== "webhook") {
       check(
-        req.headers.origin === (env.SITE_URL || (env.VERCEL ? "https://" : "http://") + req.headers.host) &&
+        req.headers.origin ===
+          (env.SITE_URL ||
+            (env.VERCEL ? "https://" : "http://") + req.headers.host) &&
           req.headers["content-type"] === "application/json",
         "Origin rejected",
       );
@@ -393,6 +405,7 @@ export default async function handler(req, res) {
       chunks.push(c);
     }
     let raw = Buffer.concat(chunks);
+    if (action === "webhook") verify(raw, req.headers);
     if (env.VERCEL && !env.DATABASE_URL) {
       if (action === "catalog") return res.json(require("../../preview.json"));
       if (action === "me") return res.json({});
@@ -404,12 +417,10 @@ export default async function handler(req, res) {
     res.json(result);
   } catch (e) {
     if (!e.safe) console.error(e.code || e.message);
-    res
-      .status(400)
-      .json({
-        error: e.safe
-          ? e.message
-          : "Unable to complete request. Check fields or linked records.",
-      });
+    res.status(400).json({
+      error: e.safe
+        ? e.message
+        : "Unable to complete request. Check fields or linked records.",
+    });
   }
 }

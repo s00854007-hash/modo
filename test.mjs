@@ -10,13 +10,13 @@ process.env.TEST_DB = "1";
 for (let key of [
   "DATABASE_URL",
   "SITE_URL",
-  "RAZORPAY_KEY_ID",
-  "RAZORPAY_KEY_SECRET",
+  "CASHFREE_APP_ID",
+  "CASHFREE_SECRET_KEY",
   "RESEND_KEY",
   "ADMIN_EMAIL",
 ])
   delete process.env[key];
-process.env.WEBHOOK_SECRET = "unit";
+process.env.CASHFREE_SECRET_KEY = "unit";
 let db = (globalThis.shopDb = database());
 let cookies = {};
 async function request(action, b = {}, sig) {
@@ -28,7 +28,8 @@ async function request(action, b = {}, sig) {
       host: "test",
       origin: "http://test",
       "content-type": "application/json",
-      "x-razorpay-signature": sig,
+      "x-webhook-timestamp": "12345",
+      "x-webhook-signature": sig,
     },
     socket: { remoteAddress: "test" },
   });
@@ -105,8 +106,8 @@ test("full shopping flow", async (t) => {
   };
   assert.ok((await request("place", { ...order, total: 1 })).error);
   let o = await request("place", order);
-  assert.equal(o.amount, 200000);
-  assert.equal(o.currency,"USD");
+  assert.equal(o.amount, 2000);
+  assert.equal(o.currency, "USD");
   assert.deepEqual(await request("place", order), o);
   assert.ok(
     (await request("place", { ...order, nonce: crypto.randomUUID() })).error,
@@ -114,27 +115,33 @@ test("full shopping flow", async (t) => {
   await request("pay", { id: o.id, fail: true });
   assert.equal((await request("me")).orders[0].payment, "Failed");
   let hook = {
-    event: "payment.captured",
-    payload: {
+    type: "PAYMENT_SUCCESS_WEBHOOK",
+    data: {
+      order: {
+        order_id: o.order_id,
+        order_currency: "USD",
+        order_amount: o.amount,
+      },
       payment: {
-        entity: {
-          id: "pay_test",
-          order_id: o.order_id,
-          amount: o.amount,
-          currency: "INR",
-          status: "captured",
-          method: "card",
-        },
+        cf_payment_id: 123456,
+        payment_amount: o.amount,
+        payment_currency: "INR",
+        payment_status: "SUCCESS",
+        payment_group: "credit_card",
       },
     },
   };
+  const sign = () =>
+    createHmac("sha256", "unit")
+      .update("12345" + JSON.stringify(hook))
+      .digest("base64");
   assert.ok((await request("webhook", hook, "bad")).error);
-  const wrong = createHmac("sha256","unit").update(JSON.stringify(hook)).digest("hex");
-  assert.ok((await request("webhook",hook,wrong)).error);
-  hook.payload.payment.entity.currency="USD";
-  let sig = createHmac("sha256", "unit")
-    .update(JSON.stringify(hook))
-    .digest("hex");
+  assert.ok((await request("webhook", hook, sign())).error);
+  hook.data.payment.payment_currency = "USD";
+  hook.data.payment.payment_group = "upi";
+  assert.ok((await request("webhook", hook, sign())).error);
+  hook.data.payment.payment_group = "debit_card";
+  let sig = sign();
   for (let i = 0; i < 2; i++)
     assert.deepEqual(await request("webhook", hook, sig), {});
   let dash = await request("dashboard", { staff: true });
@@ -175,4 +182,39 @@ test("full shopping flow", async (t) => {
     (await request("quote", { items: [{ variant: 2, qty: 2 }] })).total,
     2000,
   );
+  process.env.CASHFREE_APP_ID = "sandbox-test";
+  process.env.CASHFREE_MODE = "sandbox";
+  let remote;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.ok(url.startsWith("https://sandbox.cashfree.com/pg/orders"));
+    if (url.endsWith("/payments"))
+      return Response.json([
+        {
+          ...hook.data.payment,
+          order_id: remote.order_id,
+          cf_payment_id: 567890,
+        },
+      ]);
+    const body = JSON.parse(options.body);
+    if (url.endsWith("/refunds")) {
+      assert.equal(body.refund_amount, 1500);
+      return Response.json({ ...body, refund_status: "SUCCESS" });
+    }
+    assert.equal(body.order_amount, 2000);
+    assert.equal(body.order_currency, "USD");
+    assert.equal(body.order_meta.payment_methods, "cc,dc");
+    remote = body;
+    return Response.json({ ...body, payment_session_id: "session_test" });
+  });
+  const session = await request("place", {
+    ...order,
+    nonce: crypto.randomUUID(),
+    items: [{ variant: 2, qty: 2 }],
+  });
+  assert.equal(session.session, "session_test");
+  assert.deepEqual(await request("pay", { id: session.id }), {});
+  assert.equal((await request("me")).orders[0].status, "Confirmed");
+  await db.exec("update user_roles set role=1");
+  assert.deepEqual(await request("save", { ...refund, id: session.id }), {});
+  assert.equal((await request("me")).orders[0].payment, "Partially Refunded");
 });
