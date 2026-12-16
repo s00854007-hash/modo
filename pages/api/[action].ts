@@ -1,4 +1,5 @@
 import { hash, tx } from "../../db.mjs";
+import { contact } from "../../contact.mjs";
 import {
   check,
   json,
@@ -102,11 +103,14 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         !a && password?.length >= 10 && b.name,
         "Use a new email and at least 10 password characters",
       );
+      const details = contact(b);
+      check(details, "Select a country and enter a valid mobile number");
       [a] = await q(
-        "insert into users(email,name,password) values($1,$2,$3) returning *",
+        "insert into users(email,name,password,data) values($1,$2,$3,$4) returning *",
         email,
         b.name,
         await hash(password),
+        json(details),
       );
     }
     if (action === "login") {
@@ -264,11 +268,13 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         p,
       );
   } else if (action === "profile") {
+    const details = contact(b);
+    check(details, "Select a country and enter a valid mobile number");
     await q(
       "update users set name=$2,data=$3 where id=$1",
       uid,
       b.name,
-      json({ phone: b.phone }),
+      json(details),
     );
     if (password) {
       let [a] = await q("select password from users where id=$1", uid);

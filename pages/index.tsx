@@ -1,3 +1,4 @@
+import { Mobile } from "../components/Mobile";
 import { useState as state, useEffect as effect } from "react";
 import Head from "next/head";
 import {
@@ -643,6 +644,7 @@ export default function Home() {
               )[page]
             }
           </h2>
+          {page === "register" && <Mobile />}
           {page !== "verify" && (
             <Fields
               names={
@@ -788,9 +790,7 @@ export default function Home() {
             <Fields
               key={page}
               names={
-                page === "info"
-                  ? "name phone"
-                  : "house street city state pin country"
+                page === "info" ? "name" : "house street city state pin country"
               }
               data={{
                 country: "India",
@@ -800,6 +800,7 @@ export default function Home() {
                 ...addr,
               }}
             />
+            {page === "info" && <Mobile data={{ ...user.data, ...addr }} />}
             <Button>Continue</Button>
           </form>
         );
@@ -886,7 +887,8 @@ export default function Home() {
                   }}
                 >
                   <h3>Profile · {user.email}</h3>
-                  <Fields names="name phone" data={{ ...user, ...user.data }} />
+                  <Fields names="name" data={user} />
+                  <Mobile data={user.data} />
                   <p>Change password (optional)</p>
                   <Fields optional names="current password" />
                   <Button>Save profile</Button>
@@ -921,7 +923,7 @@ export default function Home() {
                   ))}
                   <Fields
                     names="house street city state pin country"
-                    data={{ country: "India" }}
+                    data={{ country: user.data.country || "India" }}
                   />
                   <Button>Save as default</Button>
                 </form>

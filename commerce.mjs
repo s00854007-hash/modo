@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { contact } from "./contact.mjs";
 export const json = JSON.stringify;
 export function check(x, msg = "Invalid request") {
   if (!x) throw Object.assign(Error(msg), { safe: true });
@@ -152,10 +153,12 @@ export async function place(q, uid, b) {
       ["name", "house", "street", "city", "state", "country"].every(
         (k) => typeof a[k] === "string" && a[k].trim(),
       ) &&
-      /^\d{6}$/.test(a.pin) &&
-      /^\d{10}$/.test(a.phone),
+      /^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$/.test(a.pin) &&
+      contact(a),
     "Check delivery details",
   );
+  const mobile = contact(a);
+  a.phone = mobile.internationalPhone;
   let bill = await quote(q, b.items);
   check(b.total === bill.total, "Total changed. Review your bag.");
   let [o] = await q(
@@ -186,7 +189,10 @@ export async function place(q, uid, b) {
         order_currency: "USD",
         customer_details: {
           customer_id: "user_" + uid,
-          customer_phone: String(a.phone),
+          customer_phone:
+            mobile.countryCode === "IN"
+              ? mobile.phone
+              : mobile.internationalPhone,
         },
         order_meta: { payment_methods: "cc,dc" },
       },

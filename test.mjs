@@ -57,12 +57,25 @@ test("full shopping flow", async (t) => {
     "insert into website_banners(name) values('Home');insert into roles(name) values('super'),('inventory');insert into permissions(role,name) values(1,'all'),(2,'inventory');insert into categories(name) values('Home');insert into brands(name) values('Modo')",
   );
   let login = { email: "a@b.in", name: "Test", password: "very long password" };
-  let r = await request("register", login);
+  assert.ok((await request("register", login)).error);
+  assert.ok(
+    (await request("register", { ...login, countryCode: "US", phone: "123" }))
+      .error,
+  );
+  let r = await request("register", {
+    ...login,
+    countryCode: "US",
+    phone: "2025550123",
+  });
   assert.ok(r.link);
   assert.ok((await request("login", login)).error);
   await request("verify", { token: r.link.split("/").at(-1) });
   await request("login", login);
   assert.equal((await request("me")).user.name, "Test");
+  assert.equal(
+    (await request("me")).user.data.internationalPhone,
+    "+12025550123",
+  );
   assert.ok((await request("login", { ...login, staff: true })).error);
   await db.exec("insert into user_roles(uid,role) values(1,1)");
   await request("login", { ...login, staff: true });
@@ -98,7 +111,8 @@ test("full shopping flow", async (t) => {
       state: "A",
       name: "T",
       country: "India",
-      phone: "1234567890",
+      countryCode: "IN",
+      phone: "9876543210",
       pin: "560001",
     },
     nonce: crypto.randomUUID(),
