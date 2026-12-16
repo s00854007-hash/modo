@@ -1,0 +1,414 @@
+import { hash, tx } from "../../db.mjs";
+import {
+  check,
+  json,
+  env,
+  demo,
+  place,
+  quote,
+  settle,
+  syncRefund,
+  verify,
+  gateway,
+  cancelPending,
+} from "../../commerce.mjs";
+import { ordersSQL, admin } from "../../admin.mjs";
+import { randomBytes, createHash } from "node:crypto";
+import sharp from "sharp";
+export const config = { api: { bodyParser: false } };
+const random = () => randomBytes(32).toString("hex"),
+  digest = (s) =>
+    createHash("sha256")
+      .update(s || "")
+      .digest("hex");
+const rates = new Map();
+async function run(q, req, res, action, b, raw) {
+  const staff = !!b.staff,
+    key = staff ? "staff" : "shop",
+    cookie = digest(req.cookies[key]);
+  let [u] = await q(
+    `select u.id,u.email,u.name,u.data,u.verified,(select json_agg(p.name) from user_roles r join permissions p on p.role=r.role where r.uid=u.id) rights from users u join sessions s on s.uid=u.id where s.token=$1 and s.expires>now() and u.active and s.kind=$2`,
+    cookie,
+    key,
+  );
+  let { id, items = [], password, email, token } = b;
+  if (action === "webhook") {
+    verify(env.WEBHOOK_SECRET, raw, req.headers["x-razorpay-signature"]);
+    let p = b.payload.payment?.entity,
+      r = b.payload.refund?.entity;
+    if (
+      ["payment.captured", "payment.failed", "order.paid"].includes(b.event)
+    ) {
+      let [o] = await q(
+        "select * from orders where gateway=$1 for update",
+        p.order_id,
+      );
+      check(o);
+      await settle(q, o, p);
+    } else if (r && ["refund.processed", "refund.failed"].includes(b.event)) {
+      let [o] = await q(
+        "select o.* from orders o join refunds r on r.oid=o.id where r.rid=$1 for update",
+        r.id,
+      );
+      check(o);
+      await q(
+        "update refunds set status=$2 where rid=$1 and status!='processed'",
+        r.id,
+        r.status,
+      );
+      await syncRefund(q, o);
+    }
+    return {};
+  }
+  if (action === "catalog") {
+    return {
+      demo: demo(),
+      products:
+        await q(`select (select coalesce(sum(l.qty),0) from order_items l join orders o on l.oid=o.id join product_variants pv on pv.id=l.variant where pv.product=p.id and o.status not in ('Pending Payment','Cancelled','Returned')) sold,p.id,p.name,p.price,p.original,p.category,p.sku,p.data-'cost'-'barcode'-'min' data,b.name brand,
+(select json_agg(url order by id) from product_images where product=p.id) images,
+(select json_agg(json_build_object('id',v.id,'name',v.name,'stock',i.stock) order by v.id) from product_variants v join inventory i on i.variant=v.id where v.product=p.id) variants,
+(select json_agg(json_build_object('name',u.name,'rating',r.rating,'text',r.data->>'text')) from product_reviews r join users u on u.id=r.uid where r.active and r.product=p.id) reviews
+from products p join brands b on b.id=p.brand join categories c on c.id=p.category where c.active and p.active order by p.id`),
+      categories: await q("select * from categories where active order by id"),
+      site: (await q("select data from website_banners order by id"))[0].data,
+    };
+  }
+  if (action === "logout") {
+    await q("delete from sessions where token=$1", cookie);
+    res.setHeader("Set-Cookie", key + "=; Path=/; HttpOnly; Max-Age=0");
+    return {};
+  }
+  if (action === "me" && !u) return {};
+  if (["register", "login", "forgot", "subscribe"].includes(action)) {
+    email = email?.trim().toLowerCase();
+    check(
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length < 255,
+      "Check email",
+    );
+    if (action === "subscribe") {
+      await q(
+        "insert into newsletter(email) values($1) on conflict do nothing",
+        email,
+      );
+      return {};
+    }
+    let [a] = await q("select * from users where email=$1", email);
+    if (action === "register") {
+      check(
+        !a && password?.length >= 10 && b.name,
+        "Use a new email and at least 10 password characters",
+      );
+      [a] = await q(
+        "insert into users(email,name,password) values($1,$2,$3) returning *",
+        email,
+        b.name,
+        await hash(password),
+      );
+    }
+    if (action === "login") {
+      check(
+        a?.active &&
+          a.password === (await hash(password, a.password.split(":")[0])),
+        "Invalid login",
+      );
+      if (staff)
+        check(
+          a.verified &&
+            (await q("select id from user_roles where uid=$1", a.id)).length,
+          "Staff access required",
+        );
+      else check(a.verified, "Verify your email first");
+      let t = random();
+      await q(
+        "insert into sessions(uid,token,kind,expires) values($1,$2,$3,now()+interval '7 days')",
+        a.id,
+        digest(t),
+        key,
+      );
+      res.setHeader(
+        "Set-Cookie",
+        key +
+          "=" +
+          t +
+          "; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800" +
+          (env.NODE_ENV === "production" ? "; Secure" : ""),
+      );
+      return {};
+    }
+    if (a) {
+      let t = random(),
+        kind = action === "register" ? "verify" : "reset";
+      await q(
+        "insert into sessions(uid,token,kind,expires) values($1,$2,$3,now()+interval '30 minutes')",
+        a.id,
+        digest(t),
+        kind,
+      );
+      let link =
+        (env.SITE_URL || "http://" + req.headers.host) + "/#" + kind + "/" + t;
+      if (!env.RESEND_KEY && env.NODE_ENV !== "production") {
+        console.info("Local mail:", link);
+        return kind === "verify" ? { link } : {};
+      }
+      check(env.RESEND_KEY && env.SITE_URL, "Email service unavailable");
+      await q(
+        "insert into outbox(email,name,data) values($1,$2,$3)",
+        email,
+        "Modo · " + kind,
+        json({ link }),
+      );
+    }
+    return {};
+  }
+  if (["verify", "reset"].includes(action)) {
+    let [s] = await q(
+      "delete from sessions where token=$1 and kind=$2 and expires>now() returning uid",
+      digest(token),
+      action,
+    );
+    check(s, "Invalid or expired link");
+    if (action === "reset") {
+      check(password?.length >= 10);
+      await q(
+        "update users set password=$2,verified=true where id=$1",
+        s.uid,
+        await hash(password),
+      );
+      await q("delete from sessions where uid=$1", s.uid);
+    } else await q("update users set verified=true where id=$1", s.uid);
+    return {};
+  }
+  if (action === "quote") return quote(q, u?.id || 0, items, b.code);
+  check(u, "Please sign in");
+  if (staff) {
+    check(u.rights, "Staff access required");
+    if (action === "upload") {
+      check(
+        u.rights.some((x) => ["all", "products", "settings"].includes(x)) &&
+          env.SUPABASE_URL,
+        "Configure storage or use an image URL",
+      );
+      let buf = await sharp(Buffer.from(b.file, "base64"), {
+        limitInputPixels: 24000000,
+      })
+        .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+        .webp()
+        .toBuffer();
+      let path = "products/" + random() + ".webp",
+        base = env.SUPABASE_URL + "/storage/v1/object/";
+      check(
+        (
+          await fetch(base + path, {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+              "Content-Type": "image/webp",
+            },
+            body: buf,
+          })
+        ).ok,
+        "Upload failed",
+      );
+      return { url: base + "public/" + path };
+    }
+    check(["dashboard", "save", "delete"].includes(action));
+    return admin(q, u, { ...b, action });
+  }
+  let uid = u.id;
+  if (action === "me")
+    return {
+      user: u,
+      orders: await q(ordersSQL + " where o.uid=$1 order by o.id desc", uid),
+      addresses: await q(
+        "select * from addresses where uid=$1 order by id desc",
+        uid,
+      ),
+      items: await q(
+        "select qty,variant from cart_items join carts on carts.id=cart where uid=$1",
+        uid,
+      ),
+      wishlist: (
+        await q(
+          "select product from wishlist_items join wishlists on wishlists.id=wishlist where uid=$1",
+          uid,
+        )
+      ).map((x) => x.product),
+    };
+  if (action === "cart") {
+    check(items.length <= 60);
+    let [{ id: c }] = await q(
+      "insert into carts(uid) values($1) on conflict(uid) do update set uid=$1 returning id",
+      uid,
+    );
+    if (!b.merge) await q("delete from cart_items where cart=$1", c);
+    for (let l of items)
+      await q(
+        "insert into cart_items(cart,variant,qty) values($1,$2,$3) on conflict(cart,variant) do update set qty=least(99,cart_items.qty+excluded.qty)",
+        c,
+        l.variant,
+        l.qty,
+      );
+    let [{ id: w }] = await q(
+      "insert into wishlists(uid) values($1) on conflict(uid) do update set uid=$1 returning id",
+      uid,
+    );
+    if (!b.merge) await q("delete from wishlist_items where wishlist=$1", w);
+    for (let p of b.wishlist)
+      await q(
+        "insert into wishlist_items(wishlist,product) values($1,$2) on conflict do nothing",
+        w,
+        p,
+      );
+  } else if (action === "profile") {
+    await q(
+      "update users set name=$2,data=$3 where id=$1",
+      uid,
+      b.name,
+      json({ phone: b.phone }),
+    );
+    if (password) {
+      let [a] = await q("select password from users where id=$1", uid);
+      check(
+        password.length >= 10 &&
+          a.password === (await hash(b.current, a.password.split(":")[0])),
+        "Check passwords",
+      );
+      await q(
+        "update users set password=$2 where id=$1",
+        uid,
+        await hash(password),
+      );
+      await q("delete from sessions where uid=$1 and token<>$2", uid, cookie);
+    }
+  } else if (action === "address") {
+    if (id) await q("delete from addresses where id=$1 and uid=$2", id, uid);
+    else
+      await q(
+        "insert into addresses(uid,data) values($1,$2)",
+        uid,
+        json(b.address),
+      );
+  } else if (action === "review") {
+    await q(
+      "insert into product_reviews(uid,product,rating,data) values($1,$2,$3,$4) on conflict(uid,product) do update set rating=$3,data=$4",
+      uid,
+      id,
+      b.rating,
+      json({ text: b.text }),
+    );
+  } else if (action === "return") {
+    check(
+      (
+        await q(
+          "insert into return_requests(oid,status,data) select id,'Requested',$3 from orders where id=$1 and uid=$2 and status='Delivered' returning id",
+          id,
+          uid,
+          json({ reason: b.reason }),
+        )
+      ).length,
+    );
+    if (env.ADMIN_EMAIL)
+      await q(
+        "insert into outbox(email,name) values($1,$2)",
+        env.ADMIN_EMAIL,
+        "Return requested #" + id,
+      );
+  } else if (action === "place" || action === "resume") {
+    let o =
+      action === "place"
+        ? await place(q, uid, b)
+        : (await q("select * from orders where id=$1 and uid=$2", id, uid))[0];
+    check(o?.status === "Pending Payment", "Check order history");
+    return {
+      id: o.id,
+      key: env.RAZORPAY_KEY_ID,
+      order_id: o.gateway,
+      amount: o.total * 100,
+    };
+  } else if (action === "cancel") {
+    let [o] = await q(
+      "select * from orders where uid=$1 and id=$2 for update",
+      uid,
+      id,
+    );
+    await cancelPending(q, o);
+  } else if (action === "pay") {
+    let [o] = await q(
+      "select * from orders where uid=$1 and id=$2 for update",
+      uid,
+      id,
+    );
+    check(o);
+    if (demo() && o.gateway === "demo_" + id)
+      await settle(q, o, {
+        id: "test_" + id,
+        status: b.fail ? "failed" : "captured",
+        order_id: o.gateway,
+        currency: "INR",
+        amount: o.total * 100,
+        method: "Simulation",
+      });
+    else {
+      verify(
+        env.RAZORPAY_KEY_SECRET,
+        o.gateway + "|" + b.razorpay_payment_id,
+        b.razorpay_signature,
+      );
+      await settle(
+        q,
+        o,
+        await gateway("payments/" + encodeURIComponent(b.razorpay_payment_id)),
+      );
+    }
+  } else check(false);
+  return {};
+}
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    let action = req.query.action;
+    check(req.method === "POST");
+    if (action !== "webhook") {
+      check(
+        req.headers.origin === (env.SITE_URL || (env.VERCEL ? "https://" : "http://") + req.headers.host) &&
+          req.headers["content-type"] === "application/json",
+        "Origin rejected",
+      );
+      let key = req.socket.remoteAddress + action,
+        count = rates.get(key);
+      if (!count || count.until < Date.now())
+        rates.set(key, (count = { until: Date.now() + 60000, n: 0 }));
+      check(
+        ++count.n <
+          (["login", "register", "forgot"].includes(action) ? 16 : 500),
+        "Try again later",
+      );
+    }
+    let chunks = [],
+      n = 0;
+    for await (let c of req) {
+      n += c.length;
+      check(n < (action === "upload" ? 4200000 : 100000));
+      chunks.push(c);
+    }
+    let raw = Buffer.concat(chunks);
+    if (env.VERCEL && !env.DATABASE_URL) {
+      if (action === "catalog") return res.json(require("../../preview.json"));
+      if (action === "me") return res.json({});
+      check(false, "Store preview · accounts and checkout are unavailable");
+    }
+    let result = await tx((q) =>
+      run(q, req, res, action, JSON.parse(raw.toString()), raw),
+    );
+    res.json(result);
+  } catch (e) {
+    if (!e.safe) console.error(e.code || e.message);
+    res
+      .status(400)
+      .json({
+        error: e.safe
+          ? e.message
+          : "Unable to complete request. Check fields or linked records.",
+      });
+  }
+}

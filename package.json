@@ -1,0 +1,36 @@
+{
+  "name": "shopping",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "seed": "node seed.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@radix-ui/react-slot": "^1.5.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.7.1",
+    "class-variance-authority": "^0.7.1",
+    "exceljs": "^4.4.0",
+    "lucide-react": "^1.93.0",
+    "next": "^15.5.31",
+    "postcss": "^8.5.35",
+    "postgres": "^4.3.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,136 @@
+import React from "react";
+import { Slot } from "@radix-ui/react-slot";
+import { cva } from "class-variance-authority";
+const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-semibold transition-colors disabled:opacity-50",
+  {
+    defaultVariants: { variant: "default" },
+    variants: {
+      variant: {
+        default: "bg-blue-600 text-white hover:bg-blue-700",
+        outline: "border border-gray-300 hover:bg-gray-100",
+      },
+    },
+  },
+);
+export function Button({
+  asChild,
+  variant,
+  className,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  asChild?: boolean;
+  variant?: "default" | "outline";
+}) {
+  const Tag = asChild ? Slot : "button";
+  return <Tag className={buttonVariants({ variant, className })} {...props} />;
+}
+export const money = (n: number) => "₹" + Number(n).toLocaleString("en-IN");
+export async function api(action: string, b: any = {}) {
+  let r = await fetch("/api/" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(b),
+  });
+  let data = await r.json();
+  if (!r.ok) throw Error(data.error);
+  return data;
+}
+export function Receipt({ o, children }: any) {
+  return (
+    <article className="panel my-4">
+      <div className="row">
+        <h3>Order #{o.id}</h3>
+        <b>{o.status}</b>
+      </div>
+      <p>
+        {new Date(o.created).toLocaleString()} · {o.email}
+      </p>
+      {o.data.lines.map((l: any) => (
+        <div key={l.variant} className="row">
+          <span>
+            {l.name} · {l.size} × {l.qty}
+          </span>
+          {money(l.qty * l.price)}
+        </div>
+      ))}
+      <Totals bill={o.data} />
+      <p>{Object.values(o.data.address).join(", ")}</p>
+      <p>
+        Payment · {o.payment} {o.method} {o.pid}
+      </p>
+      {o.refunds?.map((r: any) => (
+        <p key={r.id}>
+          Refund {money(r.amount)} · {r.status}
+        </p>
+      ))}
+      <p>
+        {o.shipment?.courier} {o.shipment?.tracking}
+      </p>
+      {o.timeline.map((t: any) => (
+        <small key={t.id} className="block">
+          {new Date(t.created).toLocaleString()} · {t.status}
+        </small>
+      ))}
+      {o.request && <p>Return · {o.request}</p>}
+      <button
+        className="link print:hidden"
+        onClick={() => {
+          document
+            .querySelectorAll(".printed")
+            .forEach((e) => e.classList.remove("printed"));
+          document
+            .getElementById("receipt" + o.id)
+            ?.closest("article")
+            ?.classList.add("printed");
+          window.print();
+        }}
+        id={"receipt" + o.id}
+      >
+        Print / Save PDF
+      </button>
+      {children}
+    </article>
+  );
+}
+export function Totals({ bill: b }: any) {
+  return (
+    <div className="border-y py-3 my-3">
+      {Object.entries({
+        Subtotal: b.subtotal,
+        Discount: -b.discount,
+        Delivery: b.shipping,
+        "Included GST": b.gst,
+        Total: b.total,
+      }).map(([k, v]) => (
+        <div className="row last:font-bold" key={k}>
+          {k}
+          <span>{money(v)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+export const values = (e: any) => {
+  e.preventDefault();
+  return Object.fromEntries(new FormData(e.currentTarget));
+};
+export function Fields({ names, data = {}, optional = false }: any) {
+  return names.split(" ").map((k: string) => (
+    <label key={k}>
+      {k.replace(/_/g, " ")}
+      <input
+        name={k}
+        required={!optional}
+        type={
+          ["current", "password"].includes(k)
+            ? "password"
+            : k === "email"
+              ? "email"
+              : "text"
+        }
+        defaultValue={data[k] || ""}
+      />
+    </label>
+  ));
+}

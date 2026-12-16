@@ -1,0 +1,8 @@
+.data
+.build
+.next
+.env*
+node_modules
+source.png
+check.jpg
+*.tsbuildinfo

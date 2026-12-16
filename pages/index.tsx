@@ -1,0 +1,1111 @@
+import { useState as state, useEffect as effect } from "react";
+import Head from "next/head";
+import {
+  Truck,
+  Heart,
+  ShoppingBag,
+  Search,
+  UserRound,
+  ArrowRight,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Star,
+  Plus,
+  Minus,
+  X,
+  SlidersHorizontal,
+  Eye,
+  Menu,
+  LayoutGrid,
+  Tag,
+  ChevronDown,
+  Check,
+  ArrowUpRight,
+} from "lucide-react";
+import {
+  Button,
+  api,
+  Receipt,
+  Totals,
+  Fields,
+  values,
+  money,
+} from "../components/ui";
+const go = (s: string) => (location.hash = s);
+const rating = (p: any) =>
+  p.reviews
+    ? (
+        p.reviews.reduce((a: number, r: any) => a + r.rating, 0) /
+        p.reviews.length
+      ).toFixed(1)
+    : "New";
+const stock = (p: any) =>
+  p.variants.reduce((a: number, v: any) => a + v.stock, 0);
+const tabs = ["Featured", "New arrivals", "Best sellers", "Deals"];
+export default function Home() {
+  let [route, R] = state("home"),
+    [db, D] = state<any>(),
+    [me, M] = state<any>({}),
+    [items, I] = state<any[]>([]),
+    [wish, W] = state<number[]>([]),
+    [search, S] = state(""),
+    [focus, F] = state(false),
+    [tab, T] = state(0),
+    [slide, H] = state(0),
+    [limit, L] = state(8),
+    [filters, A] = state<any>({}),
+    [note, N] = state(""),
+    [busy, B] = state(false),
+    [menu, U] = state(false),
+    [quick, Q] = state<any>(),
+    [variant, V] = state(0),
+    [qty, Y] = state(1),
+    [photo, P] = state(0),
+    [bill, G] = state<any>(),
+    [code, C] = state(""),
+    [addr, Z] = state<any>({}),
+    [nonce, J] = state(""),
+    [test, E] = state<any>(),
+    [link, K] = state("");
+  let [page, arg] = route.split("/").slice(0, 2),
+    user = me.user,
+    products: any[] = db?.products || [],
+    categories: any[] = db?.categories || [],
+    site = db?.site || {},
+    count = items.reduce((a, l) => a + l.qty, 0);
+  async function run(fn: () => any) {
+    B(true);
+    try {
+      await fn();
+    } catch (e: any) {
+      N(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  async function load() {
+    let [d, m] = await Promise.all([api("catalog"), api("me")]);
+    D(d);
+    M(m);
+    let guest = JSON.parse(localStorage.bag || "{}");
+    I(m.items || guest.items || []);
+    W(m.wishlist || guest.wishlist || []);
+  }
+  effect(() => {
+    function change() {
+      R(location.hash.slice(1) || "home");
+      Q(null);
+      U(false);
+      F(false);
+      L(8);
+      A({});
+      V(0);
+      Y(1);
+      P(0);
+      window.scrollTo(0, 0);
+    }
+    change();
+    window.addEventListener("hashchange", change);
+    run(load);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  effect(() => {
+    let t = setTimeout(() => N(""), 4000);
+    return () => clearTimeout(t);
+  }, [note]);
+  effect(() => {
+    if (!["bag", "summary"].includes(page)) return;
+    let live = true;
+    G(null);
+    if (count)
+      api("quote", { items, code })
+        .then((x) => live && G(x))
+        .catch((e) => {
+          if (live) {
+            N(e.message);
+            if (code) C("");
+          }
+        });
+    return () => {
+      live = false;
+    };
+  }, [route, items, code]);
+  function save(lines: any[], wishlist = wish, msg = "") {
+    return run(async () => {
+      if (user) await api("cart", { items: lines, wishlist });
+      else localStorage.bag = JSON.stringify({ items: lines, wishlist });
+      I(lines);
+      W(wishlist);
+      J(crypto.randomUUID());
+      if (msg) N(msg);
+    });
+  }
+  function add(v: any, num = 1, buy = false) {
+    let existing = items.find((x) => x.variant === v.id),
+      n = (existing?.qty || 0) + num;
+    if (n > v.stock || n > 99) return N("No more available");
+    let next = items.filter((l) => l.variant !== v.id);
+    if (n > 0) next.push({ variant: v.id, qty: n });
+    Q(null);
+    save(next, wish, buy ? "" : "Bag updated").then(() => buy && go("bag"));
+  }
+  function heart(p: any) {
+    return (
+      <button
+        aria-label="Toggle wishlist"
+        className="heart"
+        onClick={() =>
+          save(
+            items,
+            wish.includes(p.id)
+              ? wish.filter((i) => i !== p.id)
+              : [...wish, p.id],
+          )
+        }
+      >
+        <Heart size={19} fill={wish.includes(p.id) ? "#225bea" : "none"} />
+      </button>
+    );
+  }
+  function price(p: any) {
+    return (
+      <div className="flex gap-2 items-center">
+        <b>{money(p.price)}</b>
+        {p.original > p.price && <del>{money(p.original)}</del>}
+      </div>
+    );
+  }
+  function card(p: any) {
+    return (
+      <div className="product" key={p.id}>
+        <div className="pic">
+          <a href={"#product/" + p.id}>
+            <img src={p.images[0]} alt={p.name} />
+          </a>
+          {p.original > p.price && (
+            <span className="sale">
+              {Math.round(100 - (100 * p.price) / p.original)}% OFF
+            </span>
+          )}
+          {heart(p)}
+          <button
+            className="peek"
+            onClick={() => {
+              Q(p);
+              V(0);
+              P(0);
+              Y(1);
+            }}
+          >
+            <Eye size={16} /> Quick view
+          </button>
+        </div>
+        <div className="row mt-3 text-xs text-gray-500">
+          {p.brand} · {stock(p) ? "In stock" : "Sold out"}
+          <span className="flex gap-1">
+            <Star size={14} fill="#ffb328" stroke="none" />
+            {rating(p)}
+          </span>
+        </div>
+        <a className="font-semibold block my-1" href={"#product/" + p.id}>
+          {p.name}
+        </a>
+        <div className="row">
+          {price(p)}
+          <button
+            className="circle"
+            aria-label="Add to bag"
+            disabled={!stock(p)}
+            onClick={() =>
+              p.variants.length > 1
+                ? (V(0), P(0), Y(1), Q(p))
+                : add(p.variants[0])
+            }
+          >
+            <Plus size={18} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+  function grid(list: any[]) {
+    return list.length ? (
+      <>
+        <div className="products">{list.slice(0, limit).map(card)}</div>
+        {list.length > limit && (
+          <Button onClick={() => L(limit + 8)}>Show more</Button>
+        )}
+      </>
+    ) : (
+      <p className="py-10">
+        No matching items.{" "}
+        <a className="link" href="#shop">
+          Browse all
+        </a>
+      </p>
+    );
+  }
+  function detail(p: any) {
+    if (!p) return "Product unavailable";
+    let v = p.variants[variant] || p.variants[0];
+    return (
+      <div className="split">
+        <div>
+          <img
+            className="rounded-2xl w-full"
+            src={p.images[photo] || p.images[0]}
+          />
+          {p.images.map((x: string, i: number) => (
+            <button key={i} onClick={() => P(i)}>
+              <img className="w-16 rounded mt-2 mr-2" src={x} />
+            </button>
+          ))}
+        </div>
+        <div className="space-y-5">
+          <p>
+            {p.brand} · ★ {rating(p)}
+          </p>
+          <h2>{p.name}</h2>
+          {price(p)}
+          <p>{p.data.description}</p>
+          <p>
+            {p.data.attributes} · SKU {p.sku}
+          </p>
+          <div>
+            {p.variants.map((x: any, i: number) => (
+              <Button
+                key={i}
+                variant={v === x ? "default" : "outline"}
+                onClick={() => {
+                  V(i);
+                  Y(1);
+                }}
+              >
+                {x.name}
+              </Button>
+            ))}
+          </div>
+          <div className="flex gap-4 items-center">
+            <button onClick={() => Y(Math.max(1, qty - 1))}>
+              <Minus />
+            </button>
+            {qty}
+            <button onClick={() => Y(Math.min(v.stock, qty + 1))}>
+              <Plus />
+            </button>
+            {v.stock} available {heart(p)}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!v.stock} onClick={() => add(v, qty)}>
+              Add to bag
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!v.stock}
+              onClick={() => add(v, qty, true)}
+            >
+              Buy now
+            </Button>
+          </div>
+          {quick && (
+            <a className="link block" href={"#product/" + p.id}>
+              Full details
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  }
+  let matches = products.filter((p) =>
+    (p.name + " " + p.brand)
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  let list =
+    page === "search"
+      ? matches
+      : page === "wishlist"
+        ? products.filter((p) => wish.includes(p.id))
+        : page === "category"
+          ? products.filter(
+              (p) =>
+                p.category === +arg ||
+                categories.find((c) => c.id === p.category)?.parent === +arg,
+            )
+          : [...products];
+  function sorted(l: any[], i: number) {
+    return i === 1
+      ? [...l].reverse()
+      : i === 2
+        ? [...l].sort((a, b) => b.sold - a.sold)
+        : i === 3
+          ? l
+              .filter((p) => p.original > p.price)
+              .sort((a, b) => a.price / a.original - b.price / b.original)
+          : l.filter((p) => p.data.featured);
+  }
+  let hero = [
+    [site.title, site.subtitle, site.image, "shop"],
+    [
+      "New arrivals",
+      "Discover the latest additions to Modo.",
+      products.at(-1)?.images[0],
+      "new",
+    ],
+    [
+      "Everyday deals",
+      "Save on handpicked favourites.",
+      products[0]?.images[0],
+      "deals",
+    ],
+  ][slide];
+  async function pay(o: any) {
+    if (db.demo) {
+      E(o);
+      return;
+    }
+    if (!(window as any).Razorpay)
+      await new Promise((ok, no) => {
+        let s = document.createElement("script");
+        s.src = "https://checkout.razorpay.com/v1/checkout.js";
+        s.onload = ok;
+        s.onerror = () => no(Error("Cannot load checkout"));
+        document.body.append(s);
+      });
+    new (window as any).Razorpay({
+      ...o,
+      name: "Modo",
+      handler: (x: any) =>
+        run(async () => {
+          await api("pay", { id: o.id, ...x });
+          await result(o);
+        }),
+      modal: { ondismiss: () => run(() => result(o)) },
+    }).open();
+  }
+  async function result(o: any) {
+    E(null);
+    C("");
+    J("");
+    await load();
+    go("result/" + o.id);
+  }
+  function content() {
+    if (page === "home")
+      return (
+        <>
+          <section
+            className={"hero slide" + slide}
+            style={{ backgroundImage: 'url("' + hero[2] + '")' }}
+          >
+            <div>
+              <div className="eyebrow">
+                <i />{" "}
+                {["Season collection", "Just in", "Special prices"][slide]}
+              </div>
+              <h1>{hero[0]}</h1>
+              <p>
+                {slide === 0 && hero[1]?.includes("50% off")
+                  ? hero[1].replace(
+                      "50% off",
+                      Math.max(
+                        0,
+                        ...products.map((p) =>
+                          Math.round(100 - (100 * p.price) / p.original),
+                        ),
+                      ) + "% off",
+                    )
+                  : hero[1]}
+              </p>
+              <Button onClick={() => go(hero[3])}>
+                Shop now <ArrowRight size={19} />
+              </Button>
+            </div>
+            <div className="dots">
+              {[0, 1, 2].map((i) => (
+                <button
+                  key={i}
+                  aria-label={"Slide " + (i + 1)}
+                  className={i === slide ? "on" : ""}
+                  onClick={() => H(i)}
+                />
+              ))}
+            </div>
+            <div className="arrows">
+              <button onClick={() => H((slide + 2) % 3)}>
+                <ChevronLeft />
+              </button>
+              <button onClick={() => H((slide + 1) % 3)}>
+                <ChevronRight />
+              </button>
+            </div>
+          </section>
+          <div className="row heading">
+            <h2>Shop the edit</h2>
+            <div className="tabs">
+              {tabs.map((t, i) => (
+                <button
+                  className={tab === i ? "active" : ""}
+                  key={t}
+                  onClick={() => T(i)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <a href="#shop">
+              View all <ArrowRight size={17} />
+            </a>
+          </div>
+          {grid(sorted(products, tab))}
+          <h2 className="heading">Recommended for you</h2>
+          {grid(
+            products
+              .filter((p) => !wish.includes(p.id))
+              .reverse()
+              .slice(0, 4),
+          )}
+          <h2 className="heading">Customer reviews</h2>
+          {products.some((p) => p.reviews) ? (
+            products.flatMap((p) =>
+              p.reviews?.map((r: any, i: number) => (
+                <blockquote key={p.id + "-" + i} className="panel">
+                  {r.rating} ★ · {p.name} — {r.text} · {r.name}
+                </blockquote>
+              )),
+            )
+          ) : (
+            <p>Be the first to review a product.</p>
+          )}
+          <form
+            className="panel my-10"
+            onSubmit={(e) => {
+              let data = values(e);
+              run(async () => {
+                await api("subscribe", data);
+                N("Subscribed");
+              });
+            }}
+          >
+            <h3>Get new arrivals and offers by email</h3>
+            <Fields names="email" />
+            <Button>Subscribe</Button>
+          </form>
+        </>
+      );
+    if (
+      ["shop", "category", "search", "wishlist", "new", "deals"].includes(page)
+    ) {
+      if (page === "new" || page === "deals")
+        list = sorted(list, page === "new" ? 1 : 3);
+      return (
+        <>
+          <h2>
+            {page === "category"
+              ? categories.find((c) => c.id === +arg)?.name
+              : page === "search"
+                ? "Results for “" + search + "”"
+                : (
+                    {
+                      shop: "All products",
+                      wishlist: "Wishlist",
+                      new: "New arrivals",
+                      deals: "Deals",
+                    } as any
+                  )[page]}
+          </h2>
+          <div className="filters">
+            <SlidersHorizontal />
+            {["min", "max"].map((k) => (
+              <input
+                key={k}
+                type="number"
+                placeholder={k + " ₹"}
+                value={filters[k] || ""}
+                onChange={(e) => A({ ...filters, [k]: e.target.value })}
+              />
+            ))}
+            <select
+              value={filters.brand || ""}
+              onChange={(e) => A({ ...filters, brand: e.target.value })}
+            >
+              <option value="">All brands</option>
+              {Array.from(new Set(products.map((p) => p.brand))).map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <select
+              value={filters.sort || 0}
+              onChange={(e) => A({ ...filters, sort: +e.target.value })}
+            >
+              <option value="0">Sort by</option>
+              <option value="1">Price ↑</option>
+              <option value="-1">Price ↓</option>
+            </select>
+            <button onClick={() => A({ ...filters, stock: !filters.stock })}>
+              {filters.stock ? "✓ " : ""}In stock
+            </button>
+          </div>
+          {grid(
+            list
+              .filter(
+                (p) =>
+                  (!filters.stock || stock(p)) &&
+                  (!filters.brand || filters.brand === p.brand) &&
+                  p.price >= +(filters.min || 0) &&
+                  p.price <= +(filters.max || Infinity),
+              )
+              .sort((a, b) => (a.price - b.price) * (filters.sort || 0)),
+          )}
+        </>
+      );
+    }
+    if (page === "product") {
+      let p = products.find((x) => x.id === +arg);
+      return (
+        <>
+          {detail(p)}
+          <h3 className="mt-8">Reviews</h3>
+          {p?.reviews?.map((r: any, i: number) => (
+            <p key={i}>
+              {r.rating} ★ {r.text} · {r.name}
+            </p>
+          ))}
+          {user ? (
+            <form
+              onSubmit={(e) => {
+                let d = values(e);
+                run(async () => {
+                  await api("review", { id: +arg, ...d });
+                  await load();
+                });
+              }}
+            >
+              <select name="rating">
+                {[5, 4, 3, 2, 1].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <input name="text" placeholder="Your review" required />
+              <Button>Post review</Button>
+            </form>
+          ) : (
+            <a className="link" href="#login">
+              Sign in to review
+            </a>
+          )}
+          <h2 className="heading">You might also like</h2>
+          {grid(products.filter((x) => x !== p).slice(0, 4))}
+        </>
+      );
+    }
+    return other();
+  }
+  function other() {
+    if (["login", "register", "forgot", "reset", "verify"].includes(page))
+      return (
+        <form
+          className="panel narrow"
+          onSubmit={(e) => {
+            let d = values(e);
+            run(async () => {
+              let r = await api(page, { ...d, token: arg });
+              if (page === "login") {
+                await api("cart", { merge: true, items, wishlist: wish });
+                localStorage.removeItem("bag");
+                await load();
+                go(count ? "bag" : "account");
+              } else if (r.link) {
+                K(r.link);
+                N("Open local verification link");
+              } else {
+                N(
+                  ["forgot", "register"].includes(page)
+                    ? "Check your email"
+                    : "Success. Sign in now.",
+                );
+                K("");
+                go("login");
+              }
+            });
+          }}
+        >
+          <h2>
+            {
+              (
+                {
+                  login: "Sign in",
+                  register: "Create account",
+                  forgot: "Forgot password",
+                  verify: "Verify email",
+                  reset: "Reset password",
+                } as any
+              )[page]
+            }
+          </h2>
+          {page !== "verify" && (
+            <Fields
+              names={
+                page === "login"
+                  ? "email password"
+                  : page === "register"
+                    ? "name email password"
+                    : page === "forgot"
+                      ? "email"
+                      : "password"
+              }
+            />
+          )}
+          <Button>Continue</Button>
+          {link && (
+            <a className="link block" href={link}>
+              Verify locally
+            </a>
+          )}
+          <div className="row mt-6">
+            <a href={page === "login" ? "#register" : "#login"}>
+              {page === "login" ? "Create account" : "Sign in"}
+            </a>
+            <a href="#forgot">Forgot password?</a>
+          </div>
+        </form>
+      );
+    if (["bag", "summary"].includes(page))
+      return (
+        <>
+          <h2>{page === "bag" ? "Shopping bag" : "3 · Order summary"}</h2>
+          <div className="split mt-6">
+            <div>
+              {items.map((l) => {
+                let p = products.find((x) =>
+                    x.variants.some((v: any) => v.id === l.variant),
+                  ),
+                  v = p?.variants.find((v: any) => v.id === l.variant);
+                return (
+                  <div className="row border-b py-5 flex-wrap" key={l.variant}>
+                    {p ? (
+                      <>
+                        <img width="85" src={p.images[0]} />
+                        <div>
+                          {p.name}
+                          <select
+                            value={v.id}
+                            onChange={(e) => {
+                              let n = +e.target.value;
+                              if (items.some((x) => x.variant === n))
+                                return N("Variant already in bag");
+                              save(
+                                items.map((x) =>
+                                  x === l ? { ...l, variant: n } : x,
+                                ),
+                              );
+                            }}
+                          >
+                            {p.variants.map((x: any) => (
+                              <option key={x.id} value={x.id}>
+                                {x.name}
+                              </option>
+                            ))}
+                          </select>
+                          {money(p.price)}
+                        </div>
+                        <button onClick={() => add(v, -1)}>
+                          <Minus />
+                        </button>
+                        {l.qty}
+                        <button onClick={() => add(v)}>
+                          <Plus />
+                        </button>
+                      </>
+                    ) : (
+                      "Unavailable"
+                    )}
+                    <button onClick={() => save(items.filter((x) => x !== l))}>
+                      <X />
+                    </button>
+                  </div>
+                );
+              })}
+              {!count && <a href="#shop">Your bag is empty. Shop now →</a>}
+            </div>
+            {!!count && (
+              <div className="panel">
+                <form
+                  className="row"
+                  onSubmit={(e) => C(String(values(e).code))}
+                >
+                  <input
+                    name="code"
+                    placeholder="Coupon code"
+                    defaultValue={code}
+                  />
+                  <button>Apply</button>
+                </form>
+                {code && <button onClick={() => C("")}>Remove {code} ×</button>}
+                {bill && <Totals bill={bill} />}
+                {page === "summary" && (
+                  <>
+                    <p>{Object.values(addr).join(", ")}</p>
+                    <h3>4 · Payment</h3>
+                    <p>
+                      {db.demo
+                        ? "Local simulation"
+                        : "Razorpay · UPI, cards, wallets and net banking"}
+                    </p>
+                  </>
+                )}
+                <Button
+                  disabled={!bill || busy}
+                  onClick={() => {
+                    if (!user) return go("login");
+                    if (page === "bag") return go("info");
+                    if (!addr.pin) return go("address");
+                    let key = nonce || crypto.randomUUID();
+                    J(key);
+                    run(async () =>
+                      pay(
+                        await api("place", {
+                          items,
+                          code,
+                          address: addr,
+                          total: bill.total,
+                          nonce: key,
+                        }),
+                      ),
+                    );
+                  }}
+                >
+                  {page === "bag" ? "Checkout" : "5 · Place order"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </>
+      );
+    if (user) {
+      let saved = me.addresses[0]?.data || {};
+      if (page === "info" || page === "address")
+        return (
+          <form
+            className="panel narrow"
+            onSubmit={(e) => {
+              let d = values(e);
+              Z({ ...addr, ...d });
+              go(page === "info" ? "address" : "summary");
+            }}
+          >
+            <h2>{page === "info" ? "1 · Contact" : "2 · Delivery address"}</h2>
+            <p>{user.email}</p>
+            <Fields
+              key={page}
+              names={
+                page === "info"
+                  ? "name phone"
+                  : "house street city state pin country"
+              }
+              data={{
+                country: "India",
+                name: user.name,
+                ...user.data,
+                ...saved,
+                ...addr,
+              }}
+            />
+            <Button>Continue</Button>
+          </form>
+        );
+      if (["account", "result", "orders"].includes(page))
+        return (
+          <>
+            <div className="row">
+              <h2>
+                {page === "result" ? "Payment result" : "Hello, " + user.name}
+              </h2>
+              <button
+                onClick={() =>
+                  run(async () => {
+                    await api("logout");
+                    await load();
+                    go("home");
+                  })
+                }
+              >
+                Sign out
+              </button>
+            </div>
+            <div className="split">
+              <div>
+                <h3>
+                  {me.orders.length} orders · <a href="#wishlist">Wishlist</a>
+                </h3>
+                {me.orders
+                  .filter((o: any) => page !== "result" || o.id === +arg)
+                  .map((o: any) => (
+                    <Receipt o={o} key={o.id}>
+                      {o.status === "Pending Payment" && (
+                        <Button
+                          onClick={() =>
+                            run(async () =>
+                              pay(await api("resume", { id: o.id })),
+                            )
+                          }
+                        >
+                          Retry payment
+                        </Button>
+                      )}
+                      {o.status === "Pending Payment" && (
+                        <button
+                          className="ml-3"
+                          onClick={() => {
+                            if (confirm("Cancel this unpaid order?"))
+                              run(async () => {
+                                await api("cancel", { id: o.id });
+                                await load();
+                              });
+                          }}
+                        >
+                          Cancel order
+                        </button>
+                      )}
+                      {o.status === "Delivered" && !o.request && (
+                        <Button
+                          onClick={() => {
+                            let reason = prompt("Reason for return");
+                            if (reason)
+                              run(async () => {
+                                await api("return", { id: o.id, reason });
+                                await load();
+                              });
+                          }}
+                        >
+                          Request return
+                        </Button>
+                      )}
+                    </Receipt>
+                  ))}
+              </div>
+              <div>
+                <form
+                  className="panel"
+                  onSubmit={(e) => {
+                    let d = values(e);
+                    run(async () => {
+                      await api("profile", d);
+                      await load();
+                      N("Saved");
+                    });
+                  }}
+                >
+                  <h3>Profile · {user.email}</h3>
+                  <Fields names="name phone" data={{ ...user, ...user.data }} />
+                  <p>Change password (optional)</p>
+                  <Fields optional names="current password" />
+                  <Button>Save profile</Button>
+                </form>
+                <form
+                  className="panel mt-6"
+                  onSubmit={(e) => {
+                    let address = values(e);
+                    run(async () => {
+                      await api("address", { address });
+                      await load();
+                    });
+                  }}
+                >
+                  <h3>Saved addresses</h3>
+                  {me.addresses.map((a: any, i: number) => (
+                    <div key={i}>
+                      {!i && "Default · "}
+                      {Object.values(a.data).join(", ")}{" "}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          run(async () => {
+                            await api("address", { id: a.id });
+                            await load();
+                          })
+                        }
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <Fields
+                    names="house street city state pin country"
+                    data={{ country: "India" }}
+                  />
+                  <Button>Save as default</Button>
+                </form>
+              </div>
+            </div>
+          </>
+        );
+    }
+    return (
+      <div className="narrow">
+        <h2 className="capitalize">{page}</h2>
+        <p>
+          {(Object.hasOwn(site, page) &&
+            typeof site[page] === "string" &&
+            site[page]) ||
+            "For details, contact " + site.contact}
+        </p>
+        <a href={"mailto:" + site.contact}>Email support</a>
+      </div>
+    );
+  }
+  if (!db)
+    return (
+      <div className="p-12">
+        {note || "Loading Modo…"}
+        {note && <button onClick={() => run(load)}>Retry</button>}
+      </div>
+    );
+  return (
+    <>
+      <Head>
+        <title>Modo · Everyday Store</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <div className="promo">
+          <Truck size={16} /> {db.preview ? "Store preview · Checkout unavailable" : "Free delivery on orders of ₹999 and above"}
+      </div>
+      <header>
+        <div className="wrap top">
+          <button className="mobile" onClick={() => U(!menu)}>
+            <Menu />
+          </button>
+          <a className="logo" href="#home">
+            <svg width="41" height="35" viewBox="0 0 44 34">
+              <path
+                d="M1 30L12 4H21L23 19L31 4H40L43 30H33L32 17L25 30H16L15 17L10 30Z"
+                fill="#225be8"
+              />
+            </svg>
+            modo
+          </a>
+          <form
+            className="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              F(false);
+              go("search");
+            }}
+          >
+            <Search size={21} />
+            <input
+              placeholder="Search for products, brands and more"
+              value={search}
+              onChange={(e) => {
+                S(e.target.value);
+                F(true);
+              }}
+              onFocus={() => F(true)}
+              onBlur={() => setTimeout(() => F(false), 200)}
+            />
+            {search && (
+              <button type="button" onClick={() => S("")}>
+                <X size={17} />
+              </button>
+            )}
+            {focus && search && (
+              <div className="suggest">
+                {matches.slice(0, 5).map((p) => (
+                  <a key={p.id} href={"#product/" + p.id}>
+                    <img width="40" src={p.images[0]} />
+                    {p.name}
+                  </a>
+                ))}
+                {!matches.length && "No matches"}
+              </div>
+            )}
+          </form>
+          <div className="actions">
+            <a href={user ? "#account" : "#login"}>
+              <UserRound />
+              <span>{user ? "Account" : "Sign in"}</span>
+            </a>
+            <a aria-label="Wishlist" href="#wishlist">
+              <Heart />
+              {!!wish.length && <i>{wish.length}</i>}
+            </a>
+            <a aria-label="Bag" href="#bag">
+              <ShoppingBag />
+              <i>{count}</i>
+            </a>
+          </div>
+        </div>
+        <nav className={menu ? "open" : ""}>
+          <div className="wrap">
+            <a href="#shop">
+              <LayoutGrid size={18} /> All categories <ChevronDown size={15} />
+            </a>
+            {categories.map((c) => (
+              <a key={c.id} href={"#category/" + c.id}>
+                {c.name}
+              </a>
+            ))}
+            <a href="#deals">
+              <Tag size={17} />
+              Deals
+            </a>
+          </div>
+        </nav>
+      </header>
+      <main className="wrap">{content()}</main>
+      <footer>
+        <div className="wrap flex gap-6 flex-wrap">
+          <strong>modo</strong>
+          <a href={"mailto:" + site.contact}>{site.contact}</a>
+          {["about", "terms", "privacy", "returns", "shipping", "contact"].map(
+            (s) => (
+              <a className="capitalize" key={s} href={"#" + s}>
+                {s}
+              </a>
+            ),
+          )}
+          {site.social?.startsWith("https://") && (
+            <a href={site.social}>Social</a>
+          )}
+        </div>
+      </footer>
+      {(quick || test) && (
+        <div className="overlay">
+          <div className="modal">
+            <button
+              className="float-right"
+              onClick={() => (test ? run(() => result(test)) : Q(null))}
+            >
+              <X />
+            </button>
+            {quick ? (
+              detail(quick)
+            ) : (
+              <>
+                <h2>Local payment simulation</h2>
+                <p>No money will move. {money(test.amount / 100)}</p>
+                {[false, true].map((fail) => (
+                  <Button
+                    key={String(fail)}
+                    onClick={() =>
+                      run(async () => {
+                        await api("pay", { id: test.id, fail });
+                        await result(test);
+                      })
+                    }
+                  >
+                    {fail ? "Fail payment" : "Simulate success"}
+                  </Button>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {(busy || note) && (
+        <div className="toast">{busy ? "Working…" : note}</div>
+      )}
+    </>
+  );
+}
