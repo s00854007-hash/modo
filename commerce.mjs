@@ -110,7 +110,7 @@ export async function quote(q, uid, items, code) {
     );
     coupon = c.id;
   }
-  let shipping = subtotal >= 999 ? 0 : 79,
+  let shipping = subtotal >= 50 ? 0 : 5,
     total = subtotal - discount + shipping;
   check(Number.isSafeInteger(total) && total > 0 && discount >= 0);
   let gst =
@@ -123,7 +123,7 @@ export async function quote(q, uid, items, code) {
         subtotal) *
         100,
     ) / 100;
-  return { subtotal, discount, shipping, gst, total, lines, coupon };
+  return { currency:"USD", subtotal, discount, shipping, gst, total, lines, coupon };
 }
 export async function place(q, uid, b) {
   await q("select id from users where id=$1 for update", uid);
@@ -175,7 +175,7 @@ export async function place(q, uid, b) {
     : (
         await gateway("orders", {
           amount: o.total * 100,
-          currency: "INR",
+          currency: "USD",
           receipt: String(o.id),
         })
       ).id;
@@ -191,7 +191,7 @@ export async function cancelPending(q, o) {
 export async function settle(q, o, p) {
   check(
     p.order_id === o.gateway &&
-      p.currency === "INR" &&
+      o.data.currency === "USD" && p.currency === "USD" &&
       p.amount === o.total * 100 &&
       p.id,
   );
@@ -256,6 +256,7 @@ export async function settle(q, o, p) {
   await history(q, o.id, "Confirmed");
 }
 export async function refund(q, o, amount) {
+  check(o.data.currency === "USD");
   let [p] = await q("select * from payments where oid=$1", o.id);
   let [{ used }] = await q(
     "select coalesce(sum(amount),0) used from refunds where oid=$1 and status!='failed'",
@@ -294,6 +295,6 @@ export async function syncRefund(q, o) {
   await q(
     "insert into outbox(email,name) select email,$2 from users where id=$1",
     o.uid,
-    "Refund update #" + o.id + " · INR " + paid + " processed",
+    "Refund update #" + o.id + " · USD " + paid + " processed",
   );
 }

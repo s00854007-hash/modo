@@ -39,64 +39,64 @@ await tx(async (q) => {
         "Aero Court Sneakers",
         1,
         1,
-        2499,
-        3999,
+        29,
+        45,
         "Cushioned low tops with a textured rubber sole.",
       ],
       [
         "Studio Wireless Headphones",
         2,
         2,
-        3499,
-        4999,
+        42,
+        60,
         "Over-ear cushions and a foldable headband.",
       ],
       [
         "Sienna Shoulder Bag",
         3,
         3,
-        1899,
-        2499,
+        23,
+        30,
         "A compact daily carry with a zip closure.",
       ],
       [
         "Relaxed Cotton Tee",
         4,
         4,
-        799,
-        1299,
+        10,
+        16,
         "Soft cotton jersey with dropped shoulders.",
       ],
       [
         "Glow Face Serum",
         5,
         5,
-        999,
-        1299,
+        12,
+        16,
         "Lightweight daily hydration in a 30 ml bottle.",
       ],
       [
         "Dome Table Lamp",
         6,
         4,
-        1599,
-        1999,
+        19,
+        24,
         "A softly diffused light for your bedside.",
       ],
       [
         "Noir Sunglasses",
         7,
         3,
-        1299,
-        1999,
+        16,
+        24,
         "Polished black frames with tinted lenses.",
       ],
       [
         "Classic Denim Jacket",
         4,
         4,
-        2299,
-        2999,
+        28,
+        36,
         "Washed denim with a relaxed fit.",
       ],
     ].entries()) {
@@ -133,7 +133,7 @@ await tx(async (q) => {
     }
     await q(
       "insert into coupons(name,data) values('WELCOME10',$1)",
-      JSON.stringify({ percent: 10, min: 999, cap: 500, per: 1 }),
+      JSON.stringify({ percent: 10, min: 50, cap: 10, per: 1 }),
     );
     await q(
       "insert into website_banners(name,data) values('Home',$1)",
@@ -146,6 +146,16 @@ await tx(async (q) => {
       }),
     );
   }
+  // Only migrate unchanged demo prices from the original seed.
+  await q(`update products p set price=v.usd, original=v.list_price
+    from (values ('MO0',2499,3999,29,45),('MO1',3499,4999,42,60),
+      ('MO2',1899,2499,23,30),('MO3',799,1299,10,16),
+      ('MO4',999,1299,12,16),('MO5',1599,1999,19,24),
+      ('MO6',1299,1999,16,24),('MO7',2299,2999,28,36))
+    v(sku,old_price,old_original,usd,list_price)
+    where p.sku=v.sku and p.price=v.old_price and p.original=v.old_original`);
+  await q(`update coupons set data=data || '{"min":50,"cap":10}'::jsonb
+    where name='WELCOME10' and data='{"percent":10,"min":999,"cap":500,"per":1}'::jsonb`);
   let { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD?.length >= 12)
     await q(

@@ -318,10 +318,11 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       action === "place"
         ? await place(q, uid, b)
         : (await q("select * from orders where id=$1 and uid=$2", id, uid))[0];
-    check(o?.status === "Pending Payment", "Check order history");
+    check(o?.status === "Pending Payment" && o.data.currency === "USD", "Check order history");
     return {
       id: o.id,
       key: env.RAZORPAY_KEY_ID,
+      currency: "USD",
       order_id: o.gateway,
       amount: o.total * 100,
     };
@@ -344,7 +345,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         id: "test_" + id,
         status: b.fail ? "failed" : "captured",
         order_id: o.gateway,
-        currency: "INR",
+        currency: "USD",
         amount: o.total * 100,
         method: "Simulation",
       });

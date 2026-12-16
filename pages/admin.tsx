@@ -21,7 +21,7 @@ const labels: any = {
   variants: "Variants · comma separated, additions only",
   images: "Image URLs · comma separated",
   min: "Minimum",
-  amount: "Refund ₹ · leave empty to change status",
+  price:"Selling price (USD)", original:"Original price (USD)", cost:"Cost (USD)", amount: "Refund USD · leave empty to change status",
   qty: "Adjustment (+ or −)",
   per: "Uses per customer",
   limit: "Total uses",
@@ -355,7 +355,7 @@ export default function Admin() {
             {data.orders && (
               <>
                 {chart(
-                  period + " revenue (₹)",
+                  period + " revenue (USD)",
                   Object.values(time),
                   "revenue",
                   "date",
@@ -378,7 +378,7 @@ export default function Admin() {
                   "performance",
                 )}
                 {chart(
-                  "Category sales (₹)",
+                  "Category sales (USD)",
                   Object.values(cats),
                   "gross",
                   "category",

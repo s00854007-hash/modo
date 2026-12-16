@@ -25,7 +25,7 @@ export function Button({
   const Tag = asChild ? Slot : "button";
   return <Tag className={buttonVariants({ variant, className })} {...props} />;
 }
-export const money = (n: number) => "₹" + Number(n).toLocaleString("en-IN");
+export const money = (n: number) => Number(n).toLocaleString("en-US", {style:"currency", currency:"USD"});
 export async function api(action: string, b: any = {}) {
   let r = await fetch("/api/" + action, {
     method: "POST",

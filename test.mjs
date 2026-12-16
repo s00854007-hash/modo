@@ -106,6 +106,7 @@ test("full shopping flow", async (t) => {
   assert.ok((await request("place", { ...order, total: 1 })).error);
   let o = await request("place", order);
   assert.equal(o.amount, 200000);
+  assert.equal(o.currency,"USD");
   assert.deepEqual(await request("place", order), o);
   assert.ok(
     (await request("place", { ...order, nonce: crypto.randomUUID() })).error,
@@ -122,12 +123,15 @@ test("full shopping flow", async (t) => {
           amount: o.amount,
           currency: "INR",
           status: "captured",
-          method: "upi",
+          method: "card",
         },
       },
     },
   };
   assert.ok((await request("webhook", hook, "bad")).error);
+  const wrong = createHmac("sha256","unit").update(JSON.stringify(hook)).digest("hex");
+  assert.ok((await request("webhook",hook,wrong)).error);
+  hook.payload.payment.entity.currency="USD";
   let sig = createHmac("sha256", "unit")
     .update(JSON.stringify(hook))
     .digest("hex");

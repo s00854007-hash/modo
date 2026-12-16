@@ -521,7 +521,7 @@ export default function Home() {
               <input
                 key={k}
                 type="number"
-                placeholder={k + " ₹"}
+                placeholder={k + " USD"}
                 value={filters[k] || ""}
                 onChange={(e) => A({ ...filters, [k]: e.target.value })}
               />
@@ -751,7 +751,7 @@ export default function Home() {
                     <p>
                       {db.demo
                         ? "Local simulation"
-                        : "Razorpay · UPI, cards, wallets and net banking"}
+                        : "Razorpay · Pay in USD"}
                     </p>
                   </>
                 )}
@@ -969,7 +969,7 @@ export default function Home() {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <div className="promo">
-          <Truck size={16} /> {db.preview ? "Store preview · Checkout unavailable" : "Free delivery on orders of ₹999 and above"}
+          <Truck size={16} /> {db.preview ? "USD prices · Checkout unavailable" : "Free delivery on orders of $50 and above"}
       </div>
       <header>
         <div className="wrap top">
