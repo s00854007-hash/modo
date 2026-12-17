@@ -62,6 +62,14 @@ export function Receipt({ o, children }: any) {
       <p>
         Payment · {o.payment} {o.method} {o.pid}
       </p>
+      {o.status==="Pending Payment" && (o.processing || o.payment==="Failed") && (
+        <p role="status" className="my-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+          {o.processing ? "Your bank is still processing this payment. Check the status before paying again." :
+            o.payment_reason==="bank" ? "Your bank declined this payment. Try another card or contact your bank." :
+            o.payment_reason==="closed" ? "Checkout closed before payment was completed. You can try again." :
+            "Payment failed. Try another card or contact your bank."}
+        </p>
+      )}
       {o.refunds?.map((r: any) => (
         <p key={r.id}>
           Refund {money(r.amount)} {r.data?.currency==="INR" && rupees(r.data.amount)} · {r.status}

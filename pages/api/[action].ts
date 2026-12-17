@@ -14,6 +14,7 @@ import {
   verify,
   mode,
   cardPayment,
+  checkCardAttempts,
   refundStatus,
   gateway,
   cancelPending,
@@ -362,18 +363,35 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
     let o =
       action === "place"
         ? await place(q, uid, b)
-        : (await q("select * from orders where id=$1 and uid=$2", id, uid))[0];
+        : (
+            await q(
+              "select * from orders where id=$1 and uid=$2 for update",
+              id,
+              uid,
+            )
+          )[0];
     check(
       o?.status === "Pending Payment" && o.data.currency === "USD",
       "Check order history",
     );
+    if (!demo() && !o.session) {
+      const state = await checkCardAttempts(q, o);
+      if (state !== "open") return { id: o.id, state };
+      const remote = await gateway("orders/" + o.gateway);
+      check(
+        remote.order_status === "ACTIVE" &&
+          remote.order_id === o.gateway &&
+          remote.order_currency === charge(o).currency &&
+          remote.order_amount === charge(o).amount &&
+          remote.payment_session_id,
+        "Checkout is no longer active. Check your order status.",
+      );
+      o.session = remote.payment_session_id;
+    }
     return {
       id: o.id,
       mode: mode(),
-      session: demo()
-        ? null
-        : o.session ||
-          (await gateway("orders/" + o.gateway)).payment_session_id,
+      session: demo() ? null : o.session,
       currency: charge(o).currency,
       order_id: o.gateway,
       amount: charge(o).amount,
@@ -402,15 +420,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         method: "Simulation",
       });
     else {
-      check(o.gateway.startsWith("modo_"));
-      const attempts = await gateway("orders/" + o.gateway + "/payments");
-      check(Array.isArray(attempts));
-      const p =
-        attempts.find((x) => x.payment_status === "SUCCESS") || attempts[0];
-      if (p) {
-        const payment = cardPayment(p);
-        if (payment.status !== "pending") await settle(q, o, payment);
-      }
+      await checkCardAttempts(q, o);
     }
   } else check(false);
   return {};

@@ -426,6 +426,7 @@ export default function Home({ initialCatalog }: any) {
     ],
   ][slide];
   async function pay(o: any) {
+    if (o.state) return result(o);
     if (db.demo) {
       E(o);
       return;
@@ -439,7 +440,7 @@ export default function Home({ initialCatalog }: any) {
         document.body.append(s);
       });
     const checkout = (window as any).Cashfree({ mode: o.mode });
-    const response = await checkout.checkout({
+    await checkout.checkout({
       paymentSessionId: o.session,
       redirectTarget: "_modal",
     });
@@ -448,8 +449,6 @@ export default function Home({ initialCatalog }: any) {
     } finally {
       await result(o);
     }
-    if (response?.error)
-      N("Card checkout did not complete. Check your order status.");
   }
   async function result(o: any) {
     E(null);
@@ -879,6 +878,11 @@ export default function Home({ initialCatalog }: any) {
                         <h3>Payment method</h3>
                         <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 mb-4">
                           <strong>Credit or debit card</strong>
+                          <p className="mt-1 text-sm">
+                            Use a domestic or international card supported by
+                            Cashfree. Complete any verification your bank
+                            requests.
+                          </p>
                           {bill?.charge ? (
                             <>
                               <p className="mt-2 text-sm">
@@ -1042,16 +1046,31 @@ export default function Home({ initialCatalog }: any) {
                 <Receipt o={o} key={o.id}>
                   {o.status === "Pending Payment" && (
                     <Button
+                      disabled={busy}
                       onClick={() =>
-                        run(async () => pay(await api("resume", { id: o.id })))
+                        run(async () => {
+                          if (o.processing) {
+                            await api("pay", { id: o.id });
+                            await load();
+                            return;
+                          }
+                          await pay(await api("resume", { id: o.id }));
+                        })
                       }
                     >
-                      Retry payment{" "}
-                      {o.data.charge && rupees(o.data.charge.amount)}
+                      {o.processing
+                        ? "Check payment status"
+                        : o.payment === "Failed"
+                          ? "Try another card"
+                          : "Resume payment"}{" "}
+                      {!o.processing &&
+                        o.data.charge &&
+                        rupees(o.data.charge.amount)}
                     </Button>
                   )}
-                  {o.status === "Pending Payment" && (
+                  {o.status === "Pending Payment" && !o.processing && (
                     <button
+                      disabled={busy}
                       className="ml-3"
                       onClick={() => {
                         if (confirm("Cancel this unpaid order?"))

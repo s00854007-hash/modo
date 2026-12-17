@@ -6,7 +6,7 @@ import {
   refund,
   cancelPending,
 } from "./commerce.mjs";
-export const ordersSQL = `select o.*,p.status payment,p.method,p.pid,u.email,(select json_agg(h order by h.id) from order_status_history h where h.oid=o.id) timeline,(select data from shipments where oid=o.id) shipment,(select status from return_requests where oid=o.id) request,(select json_agg(r) from refunds r where r.oid=o.id) refunds from orders o join users u on u.id=o.uid join payments p on p.oid=o.id`;
+export const ordersSQL = `select o.*,p.status payment,p.data->>'reason' as payment_reason,p.data->>'processing' as processing,p.method,p.pid,u.email,(select json_agg(h order by h.id) from order_status_history h where h.oid=o.id) timeline,(select data from shipments where oid=o.id) shipment,(select status from return_requests where oid=o.id) request,(select json_agg(r) from refunds r where r.oid=o.id) refunds from orders o join users u on u.id=o.uid join payments p on p.oid=o.id`;
 export async function admin(q, user, b) {
   let rights = user.rights,
     all = rights.includes("all"),

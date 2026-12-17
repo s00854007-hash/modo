@@ -257,7 +257,8 @@ test("full shopping flow", async (t) => {
   );
   process.env.CASHFREE_APP_ID = "sandbox-test";
   process.env.CASHFREE_MODE = "sandbox";
-  let remote;
+  let remote,
+    attemptStatus = "FAILED";
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (url.startsWith("https://api.frankfurter.dev/"))
       return Response.json({
@@ -271,12 +272,20 @@ test("full shopping flow", async (t) => {
       return Response.json([
         {
           ...hook.data.payment,
+          payment_status: attemptStatus,
+          error_details: { error_source: "bank" },
           payment_currency: "INR",
           payment_amount: 172480,
           order_id: remote.order_id,
           cf_payment_id: 567890,
         },
       ]);
+    if (options.method === "GET")
+      return Response.json({
+        ...remote,
+        order_status: "ACTIVE",
+        payment_session_id: "retry",
+      });
     const body = JSON.parse(options.body);
     if (url.endsWith("/refunds")) {
       assert.equal(body.refund_amount, 129360);
@@ -321,6 +330,16 @@ test("full shopping flow", async (t) => {
     items: [{ variant: 2, qty: 2 }],
   });
   assert.equal(session.session, "session_test");
+  await request("pay", { id: session.id });
+  assert.equal((await request("me")).orders[0].payment_reason, "bank");
+  assert.equal((await request("resume", { id: session.id })).session, "retry");
+  attemptStatus = "PENDING";
+  assert.equal(
+    (await request("resume", { id: session.id })).state,
+    "processing",
+  );
+  attemptStatus = "SUCCESS";
+  assert.equal((await request("resume", { id: session.id })).state, "paid");
   assert.deepEqual(await request("pay", { id: session.id }), {});
   assert.equal((await request("me")).orders[0].status, "Confirmed");
   await db.exec("update user_roles set role=1");

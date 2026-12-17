@@ -99,6 +99,14 @@ export function cardPayment(p) {
     order_id: p.order_id,
     id: String(p.cf_payment_id),
     amount: p.payment_amount,
+    reason:
+      p.payment_status === "USER_DROPPED"
+        ? "closed"
+        : String(p.error_details?.error_source).toLowerCase() === "bank"
+          ? "bank"
+          : p.error_details?.error_code === "TRANSACTION_DECLINED"
+            ? "declined"
+            : "failed",
     currency: p.payment_currency,
     method: "Card · Cashfree",
     status:
@@ -108,6 +116,43 @@ export function cardPayment(p) {
           ? "failed"
           : "pending",
   };
+}
+export async function checkCardAttempts(q, o) {
+  check(o.gateway.startsWith("modo_"));
+  const attempts = await gateway("orders/" + o.gateway + "/payments");
+  check(Array.isArray(attempts));
+  const success = attempts.find((p) => p.payment_status === "SUCCESS");
+  if (success) {
+    await settle(q, o, cardPayment(success));
+    return "paid";
+  }
+  if (
+    attempts.some(
+      (p) =>
+        !["FAILED", "USER_DROPPED", "CANCELLED", "VOID"].includes(
+          p.payment_status,
+        ),
+    )
+  ) {
+    await q(
+      "update payments set status='Pending',data=$2 where oid=$1 and pid is null and status in ('Failed','Pending')",
+      o.id,
+      json({ processing: true }),
+    );
+    return "processing";
+  }
+  if (attempts.length && o.status === "Pending Payment") {
+    const latest = attempts
+      .slice()
+      .sort(
+        (a, b) => Date.parse(b.payment_time) - Date.parse(a.payment_time),
+      )[0];
+    const failed = cardPayment(latest);
+    if (failed.status === "failed") {
+      await settle(q, o, failed);
+    }
+  }
+  return "open";
 }
 export function refundStatus(s) {
   return s === "SUCCESS"
@@ -346,11 +391,13 @@ export async function settle(q, o, p) {
   }
   if (o.status !== "Pending Payment") return;
   if (p.status === "failed") {
-    await q(
-      "update payments set status='Failed',data=$2 where oid=$1",
+    const changed = await q(
+      "update payments set status='Failed',data=$2 where oid=$1 and (status!='Failed' or data->>'attempt' is distinct from $3) returning id",
       o.id,
-      json({ attempt: p.id }),
+      json({ attempt: p.id, reason: p.reason }),
+      p.id,
     );
+    if (!changed.length) return;
     await q(
       "insert into outbox(email,name) select email,'Payment failed' from users where id=$1",
       o.uid,
