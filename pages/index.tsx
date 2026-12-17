@@ -40,6 +40,7 @@ import {
   Fields,
   values,
   money,
+  rupees,
 } from "../components/ui";
 const go = (s: string) => (location.hash = s);
 const rating = (p: any) =>
@@ -98,6 +99,8 @@ export default function Home({ initialCatalog }: any) {
     [qty, Y] = state(1),
     [photo, P] = state(0),
     [bill, G] = state<any>(),
+    [revision, refreshQuote] = state(0),
+    [quoteError, setQuoteError] = state(""),
     [addr, Z] = state<any>({}),
     [nonce, J] = state(""),
     [test, E] = state<any>();
@@ -179,18 +182,20 @@ export default function Home({ initialCatalog }: any) {
     if (!["bag", "summary", "payment"].includes(page)) return;
     let live = true;
     G(null);
+    setQuoteError("");
     if (count)
-      api("quote", { items })
+      api("quote", { items, payment: page === "payment" })
         .then((x) => live && G(x))
         .catch((e) => {
           if (live) {
+            setQuoteError(e.message);
             N(e.message);
           }
         });
     return () => {
       live = false;
     };
-  }, [route, items]);
+  }, [route, items, revision]);
   function save(lines: any[], wishlist = wish, msg = "") {
     return run(async () => {
       if (user && !user.review) await api("cart", { items: lines, wishlist });
@@ -847,6 +852,7 @@ export default function Home({ initialCatalog }: any) {
               <div className="panel">
                 <h3>Order summary</h3>
                 {bill && <Totals bill={bill} />}
+                {quoteError && <p role="alert">{quoteError}</p>}
                 {page !== "bag" && (
                   <>
                     <div className="row">
@@ -873,7 +879,24 @@ export default function Home({ initialCatalog }: any) {
                         <h3>Payment method</h3>
                         <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 mb-4">
                           <strong>Credit or debit card</strong>
-                          <p>Cashfree · USD</p>
+                          {bill?.charge ? (
+                            <>
+                              <p className="mt-2 text-sm">
+                                1 USD = {rupees(bill.charge.paise / 100)} ·{" "}
+                                {bill.charge.date}
+                              </p>
+                              <p className="my-2 text-xl font-bold">
+                                Pay {rupees(bill.charge.amount)} INR
+                              </p>
+                              <p className="text-sm">
+                                Cashfree charges your card in Indian rupees.
+                                Your bank may apply its own exchange rate and
+                                fees.
+                              </p>
+                            </>
+                          ) : (
+                            <p>Cashfree · INR</p>
+                          )}
                         </div>
                         {(db.preview || db.paymentsUnavailable) && (
                           <p role="status" className="mb-4">
@@ -888,9 +911,29 @@ export default function Home({ initialCatalog }: any) {
                     )}
                   </>
                 )}
+                {page === "payment" &&
+                  !db.demo &&
+                  !db.preview &&
+                  !db.paymentsUnavailable && (
+                    <button
+                      className="link mb-3"
+                      onClick={() => refreshQuote((n) => n + 1)}
+                      disabled={busy}
+                    >
+                      Refresh payment quote
+                    </button>
+                  )}
                 <Button
                   className="w-full"
-                  disabled={!bill || busy}
+                  disabled={
+                    !bill ||
+                    busy ||
+                    (page === "payment" &&
+                      !db.demo &&
+                      !db.preview &&
+                      !db.paymentsUnavailable &&
+                      !bill.charge)
+                  }
                   onClick={() => {
                     if (!user) return go("login");
                     if (page === "bag") {
@@ -908,6 +951,7 @@ export default function Home({ initialCatalog }: any) {
                           items,
                           address: addr,
                           total: bill.total,
+                          inr: bill.charge?.amount,
                           nonce: key,
                         }),
                       ),
@@ -920,7 +964,9 @@ export default function Home({ initialCatalog }: any) {
                       ? "Continue to payment"
                       : db.preview || db.paymentsUnavailable
                         ? "Return to bag"
-                        : "Place order and pay"}
+                        : bill?.charge
+                          ? "Place order and pay " + rupees(bill.charge.amount)
+                          : "Place order and pay"}
                 </Button>
               </div>
             )}
@@ -1000,7 +1046,8 @@ export default function Home({ initialCatalog }: any) {
                         run(async () => pay(await api("resume", { id: o.id })))
                       }
                     >
-                      Retry payment
+                      Retry payment{" "}
+                      {o.data.charge && rupees(o.data.charge.amount)}
                     </Button>
                   )}
                   {o.status === "Pending Payment" && (

@@ -71,7 +71,7 @@ export async function gateway(path, body, key) {
       if (category === "currency")
         check(
           false,
-          "Cashfree could not accept this USD order. Please contact the store.",
+          "Cashfree could not accept this order. Please contact the store.",
         );
       if (category === "phone")
         check(
@@ -135,6 +135,41 @@ export async function history(q, id, status) {
       "Order #" + id + " · " + status,
     );
 }
+let cachedRate;
+export async function inrCharge(total) {
+  const now = Date.now();
+  if (!cachedRate || cachedRate.until <= now) {
+    const message = "INR conversion unavailable. Please try again later.";
+    let data;
+    try {
+      const response = await fetch(
+        "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR",
+        { signal: AbortSignal.timeout(5000) },
+      );
+      if (response.ok) data = await response.json();
+    } catch {
+      check(false, message);
+    }
+    const age = now - Date.parse(data?.date);
+    const paise = Math.round(data?.rates?.INR * 100);
+    check(
+      data?.base === "USD" &&
+        data.amount === 1 &&
+        age >= 0 &&
+        age < 7 * 86400000 &&
+        Number.isSafeInteger(paise) &&
+        paise > 0,
+      message,
+    );
+    cachedRate = { paise, date: data.date, until: now + 300000 };
+  }
+  const { paise, date } = cachedRate;
+  check(Number.isSafeInteger(total * paise));
+  return { currency: "INR", amount: (total * paise) / 100, paise, date };
+}
+export function charge(o) {
+  return o.data.charge ?? { currency: "USD", amount: o.total };
+}
 export async function quote(q, items) {
   check(
     Array.isArray(items) && items.length && items.length <= 60,
@@ -186,7 +221,13 @@ export async function place(q, uid, b) {
     b.nonce,
     uid,
   );
-  if (old) return old;
+  if (old) {
+    check(
+      old.total === b.total && old.data.charge?.amount === b.inr,
+      "Check your existing order before retrying.",
+    );
+    return old;
+  }
   const [saved] = await q(
     "select data from addresses where uid=$1 order by id desc limit 1 for share",
     uid,
@@ -205,6 +246,13 @@ export async function place(q, uid, b) {
   a.phone = mobile.internationalPhone;
   let bill = await quote(q, b.items);
   check(b.total === bill.total, "Total changed. Review your bag.");
+  if (!demo()) {
+    bill.charge = await inrCharge(bill.total);
+    check(
+      b.inr === bill.charge.amount,
+      "Exchange rate changed. Refresh your payment quote.",
+    );
+  }
   let [o] = await q(
     "insert into orders(uid,total,nonce,data) values($1,$2,$3,$4) returning *",
     uid,
@@ -229,8 +277,8 @@ export async function place(q, uid, b) {
       "orders",
       {
         order_id: o.gateway,
-        order_amount: o.total,
-        order_currency: "USD",
+        order_amount: bill.charge.amount,
+        order_currency: bill.charge.currency,
         customer_details: {
           customer_id: "user_" + uid,
           customer_email: profile.email,
@@ -244,7 +292,12 @@ export async function place(q, uid, b) {
       },
       b.nonce,
     );
-    check(order.order_id === o.gateway && order.payment_session_id);
+    check(
+      order.order_id === o.gateway &&
+        order.payment_session_id &&
+        order.order_currency === bill.charge.currency &&
+        order.order_amount === bill.charge.amount,
+    );
     o.session = order.payment_session_id;
   }
   await q("update orders set gateway=$1 where id=$2", o.gateway, o.id);
@@ -259,8 +312,8 @@ export async function settle(q, o, p) {
   check(
     p.order_id === o.gateway &&
       o.data.currency === "USD" &&
-      p.currency === "USD" &&
-      p.amount === o.total &&
+      p.currency === charge(o).currency &&
+      p.amount === charge(o).amount &&
       p.id,
   );
   if (o.status === "Cancelled" && p.status === "captured") {
@@ -337,6 +390,9 @@ export async function refund(q, o, amount) {
       +used + amount <= o.total,
     "Refund exceeds balance",
   );
+  const refundAmount = o.data.charge
+    ? (amount * o.data.charge.paise) / 100
+    : amount;
   let r = { id: crypto.randomUUID(), status: "processed" };
   if (!demo()) {
     check(o.gateway.startsWith("modo_"));
@@ -347,18 +403,21 @@ export async function refund(q, o, amount) {
     const rid = "refund_" + o.id + "_" + n;
     const response = await gateway("orders/" + o.gateway + "/refunds", {
       refund_id: rid,
-      refund_amount: amount,
+      refund_amount: refundAmount,
       refund_note: "Store refund",
     });
-    check(response.refund_id === rid && response.refund_amount === amount);
+    check(
+      response.refund_id === rid && response.refund_amount === refundAmount,
+    );
     r = { id: rid, status: refundStatus(response.refund_status) };
   }
   await q(
-    "insert into refunds(oid,rid,amount,status) values($1,$2,$3,$4)",
+    "insert into refunds(oid,rid,amount,status,data) values($1,$2,$3,$4,$5)",
     o.id,
     r.id,
     amount,
     r.status,
+    json({ currency: charge(o).currency, amount: refundAmount }),
   );
   await syncRefund(q, o);
 }

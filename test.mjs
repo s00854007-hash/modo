@@ -259,27 +259,53 @@ test("full shopping flow", async (t) => {
   process.env.CASHFREE_MODE = "sandbox";
   let remote;
   t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.startsWith("https://api.frankfurter.dev/"))
+      return Response.json({
+        base: "USD",
+        amount: 1,
+        date: new Date().toISOString().slice(0, 10),
+        rates: { INR: 86.237 },
+      });
     assert.ok(url.startsWith("https://sandbox.cashfree.com/pg/orders"));
     if (url.endsWith("/payments"))
       return Response.json([
         {
           ...hook.data.payment,
+          payment_currency: "INR",
+          payment_amount: 172480,
           order_id: remote.order_id,
           cf_payment_id: 567890,
         },
       ]);
     const body = JSON.parse(options.body);
     if (url.endsWith("/refunds")) {
-      assert.equal(body.refund_amount, 1500);
+      assert.equal(body.refund_amount, 129360);
       return Response.json({ ...body, refund_status: "SUCCESS" });
     }
-    assert.equal(body.order_amount, 2000);
-    assert.equal(body.order_currency, "USD");
+    assert.equal(body.order_amount, 172480);
+    assert.equal(body.order_currency, "INR");
     assert.equal(body.order_meta.payment_methods, "cc,dc");
     remote = body;
     return Response.json({ ...body, payment_session_id: "session_test" });
   });
+  const priced = await request("quote", {
+    items: [{ variant: 2, qty: 2 }],
+    payment: true,
+  });
+  assert.equal(priced.charge.amount, 172480);
+  assert.match(
+    (
+      await request("place", {
+        ...order,
+        nonce: crypto.randomUUID(),
+        items: [{ variant: 2, qty: 2 }],
+        inr: 1,
+      })
+    ).error,
+    /Exchange rate/,
+  );
   const session = await request("place", {
+    inr: priced.charge.amount,
     ...order,
     nonce: crypto.randomUUID(),
     items: [{ variant: 2, qty: 2 }],
@@ -378,7 +404,7 @@ test("Cashfree failures keep customer and secret data out of diagnostics", async
       { status: 400 },
     ),
   );
-  await assert.rejects(gateway("orders", {}), /USD order/);
+  await assert.rejects(gateway("orders", {}), /accept this order/);
   assert.deepEqual(log.mock.calls[0].arguments, [
     "Cashfree request rejected",
     400,

@@ -25,6 +25,7 @@ export function Button({
   const Tag = asChild ? Slot : "button";
   return <Tag className={buttonVariants({ variant, className })} {...props} />;
 }
+export const rupees = (n:number)=>n.toLocaleString("en-IN",{style:"currency",currency:"INR"});
 export const money = (n: number) => Number(n).toLocaleString("en-US", {style:"currency", currency:"USD"});
 export async function api(action: string, b: any = {}) {
   let r = await fetch("/api/" + action, {
@@ -56,13 +57,14 @@ export function Receipt({ o, children }: any) {
         </div>
       ))}
       <Totals bill={o.data} />
+      {o.data.charge && <p>Card total · {rupees(o.data.charge.amount)} INR</p>}
       <p>{Object.values(o.data.address).join(", ")}</p>
       <p>
         Payment · {o.payment} {o.method} {o.pid}
       </p>
       {o.refunds?.map((r: any) => (
         <p key={r.id}>
-          Refund {money(r.amount)} · {r.status}
+          Refund {money(r.amount)} {r.data?.currency==="INR" && rupees(r.data.amount)} · {r.status}
         </p>
       ))}
       <p>

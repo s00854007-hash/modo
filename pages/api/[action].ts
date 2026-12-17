@@ -7,6 +7,8 @@ import {
   demo,
   place,
   quote,
+  charge,
+  inrCharge,
   settle,
   syncRefund,
   verify,
@@ -44,13 +46,15 @@ async function run(q, req, res, action, b, raw) {
         order.order_id,
       );
       check(
-        o && order.order_currency === "USD" && order.order_amount === o.total,
+        o &&
+          order.order_currency === charge(o).currency &&
+          order.order_amount === charge(o).amount,
       );
       const attempt = cardPayment({ ...payment, order_id: order.order_id });
       if (attempt.status !== "pending") await settle(q, o, attempt);
     } else if (refund) {
       const [o] = await q(
-        "select o.* from orders o join refunds r on r.oid=o.id where r.rid=$1 and o.gateway=$2 and r.amount=$3 for update",
+        "select o.* from orders o join refunds r on r.oid=o.id where r.rid=$1 and o.gateway=$2 and coalesce((r.data->>'amount')::numeric,r.amount)=$3 for update",
         refund.refund_id,
         refund.order_id,
         refund.refund_amount,
@@ -188,7 +192,12 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
     } else await q("update users set verified=true where id=$1", s.uid);
     return {};
   }
-  if (action === "quote") return quote(q, items);
+  if (action === "quote") {
+    const bill = await quote(q, items);
+    if (b.payment && !demo() && env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY)
+      return { ...bill, charge: await inrCharge(bill.total) };
+    return bill;
+  }
   check(u, "Please sign in");
   if (staff) {
     check(u.rights, "Staff access required");
@@ -365,9 +374,9 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         ? null
         : o.session ||
           (await gateway("orders/" + o.gateway)).payment_session_id,
-      currency: "USD",
+      currency: charge(o).currency,
       order_id: o.gateway,
-      amount: o.total,
+      amount: charge(o).amount,
     };
   } else if (action === "cancel") {
     let [o] = await q(
