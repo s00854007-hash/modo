@@ -3,6 +3,23 @@ import {
   isSupportedCountry,
 } from "libphonenumber-js";
 
+export function checkoutDetails(user, saved = {}, draft = {}) {
+  const { phone, countryCode, country } = user.data || {};
+  return {
+    name: user.name,
+    phone,
+    countryCode,
+    house: saved.house,
+    street: saved.street,
+    city: saved.city,
+    state: saved.state,
+    pin: saved.pin,
+    country: saved.country || country,
+    ...draft,
+    email: user.email,
+  };
+}
+
 export function contact({ phone, countryCode }) {
   if (
     typeof countryCode !== "string" ||

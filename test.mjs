@@ -232,3 +232,34 @@ test("full shopping flow", async (t) => {
   assert.deepEqual(await request("save", { ...refund, id: session.id }), {});
   assert.equal((await request("me")).orders[0].payment, "Partially Refunded");
 });
+
+import { checkoutDetails } from "./contact.mjs";
+test("checkout combines profile and delivery address without mixing countries", () => {
+  const user = {
+    name: "Alex",
+    email: "alex@example.org",
+    data: { countryCode: "US", phone: "2025550123", country: "United States" },
+  };
+  const address = {
+    house: "32",
+    street: "Main",
+    city: "Toronto",
+    state: "ON",
+    pin: "M5V 2T6",
+    country: "Canada",
+  };
+  assert.deepEqual(checkoutDetails(user, address), {
+    name: user.name,
+    email: user.email,
+    phone: user.data.phone,
+    countryCode: "US",
+    ...address,
+  });
+  const edited = checkoutDetails(user, address, {
+    city: "Ottawa",
+    email: "invalid",
+  });
+  assert.equal(edited.email, user.email);
+  assert.equal(edited.city, "Ottawa");
+  assert.equal(address.city, "Toronto");
+});

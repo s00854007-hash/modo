@@ -43,7 +43,9 @@ export function Mobile({ data = {} }: any) {
       <label>
         Mobile number
         <span className="flex items-baseline gap-3">
-          {dial && <strong>+{dial}</strong>}
+          {dial && (
+            <strong className="shrink-0 whitespace-nowrap">+{dial}</strong>
+          )}
           <input
             name="phone"
             type="tel"

@@ -1,5 +1,5 @@
 import { Mobile } from "../components/Mobile";
-import { contact } from "../contact.mjs";
+import { contact, checkoutDetails } from "../contact.mjs";
 import { useState as state, useEffect as effect } from "react";
 import Head from "next/head";
 import {
@@ -99,6 +99,17 @@ export default function Home({ initialCatalog }: any) {
   async function load() {
     setStartupError("");
     const [, m] = await Promise.all([api("catalog").then(D), api("me")]);
+    if (m.user?.review) {
+      const profile = JSON.parse(
+        sessionStorage.getItem("modo-profile") || "null",
+      );
+      if (profile && profile.email === m.user.email) {
+        m.user.name = profile.name;
+        m.user.data = profile.data;
+        m.addresses = [{ data: profile.address }];
+      }
+    } else sessionStorage.removeItem("modo-profile");
+    Z({});
     M(m);
     let guest = JSON.parse(localStorage.bag || "{}");
     I(m.items || guest.items || []);
@@ -809,7 +820,10 @@ export default function Home({ initialCatalog }: any) {
                   disabled={!bill || busy}
                   onClick={() => {
                     if (!user) return go("login");
-                    if (page === "bag") return go("info");
+                    if (page === "bag") {
+                      Z({});
+                      return go("info");
+                    }
                     if (!addr.pin) return go("address");
                     if (page === "summary") return go("payment");
                     if (db.preview) return go("bag");
@@ -841,10 +855,46 @@ export default function Home({ initialCatalog }: any) {
         </>
       );
     if (user) {
+      const saved = me.addresses[0]?.data || {};
+      const details = checkoutDetails(user, saved, addr);
       if (user.review && ["account", "orders", "result"].includes(page))
         return (
           <div className="panel narrow">
             <h2>My account</h2>
+            <form
+              className="mt-4"
+              onSubmit={(e) => {
+                const { name, phone, countryCode, ...address } = values(e);
+                const data = contact({ phone, countryCode });
+                if (!data)
+                  return N("Enter a valid mobile number for your country");
+                sessionStorage.setItem(
+                  "modo-profile",
+                  JSON.stringify({ name, email: user.email, data, address }),
+                );
+                M({
+                  ...me,
+                  user: { ...user, name, data },
+                  addresses: [{ data: address }],
+                });
+                Z({});
+                N("Profile saved for this tab");
+              }}
+            >
+              <h3>Contact details</h3>
+              <p>{user.email}</p>
+              <Fields names="name" data={user} />
+              <Mobile data={user.data} />
+              <h3>Default delivery address</h3>
+              <Fields
+                names="house street city state pin country"
+                data={saved}
+              />
+              <p className="mb-3 text-sm">
+                Saved in this tab until sign-out or tab close.
+              </p>
+              <Button>Save profile</Button>
+            </form>
             <p className="my-5">
               You can review delivery details and payment options. Card payments
               are currently unavailable.
@@ -873,7 +923,6 @@ export default function Home({ initialCatalog }: any) {
             </button>
           </div>
         );
-      let saved = me.addresses[0]?.data || {};
       if (page === "info" || page === "address")
         return (
           <form
@@ -886,36 +935,28 @@ export default function Home({ initialCatalog }: any) {
               )
                 return N("Enter a valid mobile number for your country");
               Z({
-                ...addr,
-                ...(page === "info"
-                  ? {
-                      country: contact({
-                        phone: d.phone,
-                        countryCode: d.countryCode,
-                      })?.country,
-                    }
-                  : {}),
+                ...details,
                 ...d,
+                country:
+                  d.country ||
+                  addr.country ||
+                  saved.country ||
+                  contact({ phone: d.phone, countryCode: d.countryCode })
+                    ?.country,
               });
               go(page === "info" ? "address" : "summary");
             }}
           >
             <h2>{page === "info" ? "1 · Contact" : "2 · Delivery address"}</h2>
-            {!user.review && <p>{user.email}</p>}
+            <p>{user.email}</p>
             <Fields
               key={page}
               names={
                 page === "info" ? "name" : "house street city state pin country"
               }
-              data={{
-                country: "India",
-                name: user.name,
-                ...user.data,
-                ...saved,
-                ...addr,
-              }}
+              data={details}
             />
-            {page === "info" && <Mobile data={{ ...user.data, ...addr }} />}
+            {page === "info" && <Mobile data={details} />}
             <Button>Continue</Button>
           </form>
         );
