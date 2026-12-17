@@ -414,9 +414,9 @@ export default async function handler(req, res) {
     if (action === "webhook") verify(raw, req.headers);
     if ((env.NODE_ENV === "production" || env.VERCEL) && !env.DATABASE_URL) {
       if (action === "catalog") return res.json(require("../../preview.json"));
-      const reviewer = "review@my-modo.example";
+      const reviewer = "testcashfreelogin@gmail.com";
       const enabled = Date.now() < Date.parse("2027-01-17T00:00:00Z");
-      const authorized = (token:string) => enabled && digest(token)==="3c5899900b5fd970da725abd7fe37bb94b58b8426b40cd52aa6e8088881e8db2";
+      const authorized = (token:string) => enabled && digest(token)==="81a122bc0081d9ba97865682f8e58303c4efb77a1ea75c61994c6add917bc3b1";
       if(action==="login"){
         const {email,password,staff}=JSON.parse(raw.toString());
         check(!staff && email?.trim().toLowerCase()===reviewer && typeof password==="string" && password.length<=128,"Invalid reviewer login");
