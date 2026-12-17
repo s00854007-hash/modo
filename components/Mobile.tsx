@@ -11,6 +11,31 @@ const countries = getCountries()
   }))
   .sort((a, b) => a.name.localeCompare(b.name, "en"));
 
+export function DeliveryCountry({ value = "" }: { value?: string }) {
+  const saved = value.trim().toLowerCase();
+  const selected = countries.find(
+    (c) => c.name.toLowerCase() === saved || c.code.toLowerCase() === saved,
+  );
+  return (
+    <label>
+      Country
+      <select
+        name="country"
+        autoComplete="country-name"
+        required
+        defaultValue={selected?.name || ""}
+      >
+        <option value="">Select a country</option>
+        {countries.map(({ code, name }) => (
+          <option key={code} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function Mobile({ data = {} }: any) {
   const [country, setCountry] = useState(data.countryCode || "");
   const [phone, setPhone] = useState(data.phone || "");

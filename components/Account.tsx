@@ -13,7 +13,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Button, api, values } from "./ui";
-import { Mobile } from "./Mobile";
+import { DeliveryCountry, Mobile } from "./Mobile";
 import { contact, contactError, addressError } from "../contact.mjs";
 
 const addressFields = {
@@ -22,7 +22,6 @@ const addressFields = {
   city: "City",
   state: "State or province",
   pin: "Postal code",
-  country: "Country",
 };
 export default function Account({
   me,
@@ -292,13 +291,17 @@ export default function Account({
                         <input
                           required
                           name={key}
-                          defaultValue={
-                            editing?.data?.[key] ||
-                            (key === "country" ? user.data.country : "")
-                          }
+                          defaultValue={editing?.data?.[key] || ""}
                         />
                       </label>
                     ))}
+                    <DeliveryCountry
+                      value={
+                        editing?.data?.country ||
+                        user.data?.country ||
+                        user.data?.countryCode
+                      }
+                    />
                   </div>
                   <div className="account-buttons">
                     {!!addresses.length && (

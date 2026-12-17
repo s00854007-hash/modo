@@ -1,5 +1,5 @@
 import Account from "../components/Account";
-import { Mobile } from "../components/Mobile";
+import { DeliveryCountry, Mobile } from "../components/Mobile";
 import { browserProfile } from "../browser-profile.mjs";
 import {
   contact,
@@ -958,12 +958,14 @@ export default function Home({ initialCatalog }: any) {
             <p>{user.email}</p>
             <Fields
               key={page}
-              names={
-                page === "info" ? "name" : "house street city state pin country"
-              }
+              names={page === "info" ? "name" : "house street city state pin"}
               data={details}
             />
-            {page === "info" && <Mobile data={details} />}
+            {page === "info" ? (
+              <Mobile data={details} />
+            ) : (
+              <DeliveryCountry value={details.country} />
+            )}
             <Button>Continue</Button>
           </form>
         );
@@ -1051,7 +1053,9 @@ export default function Home({ initialCatalog }: any) {
   if (!db)
     return (
       <main className="store-loader">
-        <div className="logo"><ModoLogo /></div>
+        <div className="logo">
+          <ModoLogo />
+        </div>
         {startupError ? (
           <div role="alert">
             {startupError}
