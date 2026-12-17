@@ -388,8 +388,8 @@ export default async function handler(req, res) {
     if (action !== "webhook") {
       check(
         req.headers.origin ===
-          (env.SITE_URL ||
-            (env.VERCEL ? "https://" : "http://") + req.headers.host) &&
+          (env.SITE_URL?.replace(/\/$/, "") ||
+            (env.NODE_ENV === "production" || env.VERCEL ? "https://" : "http://") + req.headers.host) &&
           req.headers["content-type"] === "application/json",
         "Origin rejected",
       );
@@ -412,7 +412,7 @@ export default async function handler(req, res) {
     }
     let raw = Buffer.concat(chunks);
     if (action === "webhook") verify(raw, req.headers);
-    if (env.VERCEL && !env.DATABASE_URL) {
+    if ((env.NODE_ENV === "production" || env.VERCEL) && !env.DATABASE_URL) {
       if (action === "catalog") return res.json(require("../../preview.json"));
       if (action === "me") return res.json({});
       if (action === "quote") {

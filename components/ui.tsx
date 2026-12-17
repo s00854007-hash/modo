@@ -28,6 +28,7 @@ export function Button({
 export const money = (n: number) => Number(n).toLocaleString("en-US", {style:"currency", currency:"USD"});
 export async function api(action: string, b: any = {}) {
   let r = await fetch("/api/" + action, {
+    signal: ["catalog","me"].includes(action) ? AbortSignal.timeout(15000) : undefined,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(b),

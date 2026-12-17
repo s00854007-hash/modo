@@ -44,9 +44,13 @@ const rating = (p: any) =>
 const stock = (p: any) =>
   p.variants.reduce((a: number, v: any) => a + v.stock, 0);
 const tabs = ["Featured", "New arrivals", "Best sellers", "Deals"];
-export default function Home() {
+export async function getStaticProps() {
+  return {props:{initialCatalog:process.env.NODE_ENV==="production" && !process.env.DATABASE_URL ? require("../preview.json") : null}}
+}
+export default function Home({initialCatalog}:any) {
   let [route, R] = state("home"),
-    [db, D] = state<any>(),
+    [db, D] = state<any>(initialCatalog),
+    [startupError, setStartupError] = state(""),
     [me, M] = state<any>({}),
     [items, I] = state<any[]>([]),
     [wish, W] = state<number[]>([]),
@@ -85,8 +89,8 @@ export default function Home() {
     }
   }
   async function load() {
-    let [d, m] = await Promise.all([api("catalog"), api("me")]);
-    D(d);
+    setStartupError("");
+    const [,m] = await Promise.all([api("catalog").then(D), api("me")]);
     M(m);
     let guest = JSON.parse(localStorage.bag || "{}");
     I(m.items || guest.items || []);
@@ -107,7 +111,7 @@ export default function Home() {
     }
     change();
     window.addEventListener("hashchange", change);
-    run(load);
+    load().catch(error=>setStartupError(error.message));
     return () => window.removeEventListener("hashchange", change);
   }, []);
   effect(() => {
@@ -948,14 +952,15 @@ export default function Home() {
   if (!db)
     return (
       <div className="p-12">
-        {note || "Loading Modo…"}
-        {note && <button onClick={() => run(load)}>Retry</button>}
+        {startupError || "Loading Modo…"}
+        {startupError && <button className="link ml-3" onClick={() => location.reload()}>Retry</button>}
       </div>
     );
   return (
     <>
       <Head>
         <title>Modo · Everyday Store</title>
+        {site.image && <link rel="preload" as="image" href={site.image}/>}
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <div className="promo">
@@ -1096,6 +1101,7 @@ export default function Home() {
           </div>
         </div>
       )}
+      {startupError && !busy && !note && <div className="toast">Store connection failed. <button onClick={()=>location.reload()}>Retry</button></div>}
       {(busy || note) && (
         <div className="toast">{busy ? "Working…" : note}</div>
       )}
