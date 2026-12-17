@@ -1,4 +1,5 @@
 import { Mobile } from "../components/Mobile";
+import { contact } from "../contact.mjs";
 import { useState as state, useEffect as effect } from "react";
 import Head from "next/head";
 import {
@@ -45,9 +46,16 @@ const stock = (p: any) =>
   p.variants.reduce((a: number, v: any) => a + v.stock, 0);
 const tabs = ["Featured", "New arrivals", "Best sellers", "Deals"];
 export async function getStaticProps() {
-  return {props:{initialCatalog:process.env.NODE_ENV==="production" && !process.env.DATABASE_URL ? require("../preview.json") : null}}
+  return {
+    props: {
+      initialCatalog:
+        process.env.NODE_ENV === "production" && !process.env.DATABASE_URL
+          ? require("../preview.json")
+          : null,
+    },
+  };
 }
-export default function Home({initialCatalog}:any) {
+export default function Home({ initialCatalog }: any) {
   let [route, R] = state("home"),
     [db, D] = state<any>(initialCatalog),
     [startupError, setStartupError] = state(""),
@@ -90,7 +98,7 @@ export default function Home({initialCatalog}:any) {
   }
   async function load() {
     setStartupError("");
-    const [,m] = await Promise.all([api("catalog").then(D), api("me")]);
+    const [, m] = await Promise.all([api("catalog").then(D), api("me")]);
     M(m);
     let guest = JSON.parse(localStorage.bag || "{}");
     I(m.items || guest.items || []);
@@ -111,7 +119,7 @@ export default function Home({initialCatalog}:any) {
     }
     change();
     window.addEventListener("hashchange", change);
-    load().catch(error=>setStartupError(error.message));
+    load().catch((error) => setStartupError(error.message));
     return () => window.removeEventListener("hashchange", change);
   }, []);
   effect(() => {
@@ -119,7 +127,7 @@ export default function Home({initialCatalog}:any) {
     return () => clearTimeout(t);
   }, [note]);
   effect(() => {
-    if (!["bag", "summary"].includes(page)) return;
+    if (!["bag", "summary", "payment"].includes(page)) return;
     let live = true;
     G(null);
     if (count)
@@ -616,7 +624,7 @@ export default function Home({initialCatalog}:any) {
             run(async () => {
               let r = await api(page, { ...d, token: arg });
               if (page === "login") {
-                if(!r.review){
+                if (!r.review) {
                   await api("cart", { merge: true, items, wishlist: wish });
                   localStorage.removeItem("bag");
                 }
@@ -678,10 +686,25 @@ export default function Home({initialCatalog}:any) {
           </div>
         </form>
       );
-    if (["bag", "summary"].includes(page))
+    if (["summary", "payment"].includes(page) && (!user || !addr.pin))
+      return (
+        <div className="panel narrow">
+          <h2>Checkout</h2>
+          <Button onClick={() => go(count ? "bag" : "shop")}>
+            Return to {count ? "bag" : "shop"}
+          </Button>
+        </div>
+      );
+    if (["bag", "summary", "payment"].includes(page))
       return (
         <>
-          <h2>{page === "bag" ? "Shopping bag" : "3 · Order summary"}</h2>
+          <h2>
+            {page === "bag"
+              ? "Shopping bag"
+              : page === "summary"
+                ? "3 · Review order"
+                : "4 · Payment"}
+          </h2>
           <div className="split mt-6">
             <div>
               {items.map((l) => {
@@ -740,24 +763,56 @@ export default function Home({initialCatalog}:any) {
               <div className="panel">
                 <h3>Order summary</h3>
                 {bill && <Totals bill={bill} />}
-                {page === "summary" && (
+                {page !== "bag" && (
                   <>
-                    <p>{Object.values(addr).join(", ")}</p>
-                    <h3>4 · Payment</h3>
+                    <div className="row">
+                      <h3>Delivery details</h3>
+                      <a className="link" href="#info">
+                        Edit
+                      </a>
+                    </div>
                     <p>
-                      {db.demo
-                        ? "Local simulation"
-                        : "Credit or debit card · Cashfree · USD"}
+                      {addr.name} · {contact(addr)?.internationalPhone}
                     </p>
+                    <p className="mb-4">
+                      {[
+                        addr.house,
+                        addr.street,
+                        addr.city,
+                        addr.state,
+                        addr.pin,
+                        addr.country,
+                      ].join(", ")}
+                    </p>
+                    {page === "payment" && (
+                      <>
+                        <h3>Payment method</h3>
+                        <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 mb-4">
+                          <strong>Credit or debit card</strong>
+                          <p>Cashfree · USD</p>
+                        </div>
+                        {db.preview && (
+                          <p role="status" className="mb-4">
+                            Card payments are currently unavailable. No order
+                            has been placed and no payment has been taken.
+                          </p>
+                        )}
+                        {db.demo && (
+                          <p>Local simulation · No money will move.</p>
+                        )}
+                      </>
+                    )}
                   </>
                 )}
                 <Button
                   className="w-full"
-                  disabled={(db.preview && page==="summary") || !bill || busy}
+                  disabled={!bill || busy}
                   onClick={() => {
                     if (!user) return go("login");
                     if (page === "bag") return go("info");
                     if (!addr.pin) return go("address");
+                    if (page === "summary") return go("payment");
+                    if (db.preview) return go("bag");
                     let key = nonce || crypto.randomUUID();
                     J(key);
                     run(async () =>
@@ -772,7 +827,13 @@ export default function Home({initialCatalog}:any) {
                     );
                   }}
                 >
-                  {page === "bag" ? "Checkout" : db.preview ? "Test preview · Payment disabled" : "5 · Place order"}
+                  {page === "bag"
+                    ? "Checkout"
+                    : page === "summary"
+                      ? "Continue to payment"
+                      : db.preview
+                        ? "Return to bag"
+                        : "Place order and pay"}
                 </Button>
               </div>
             )}
@@ -780,13 +841,38 @@ export default function Home({initialCatalog}:any) {
         </>
       );
     if (user) {
-      if(user.review && ["account","orders","result"].includes(page))return <div className="panel narrow">
-        <h2>Test customer account</h2>
-        <p>{user.email}</p>
-        <p className="my-5">Use the sample delivery details to review checkout. Payments and order submission are disabled.</p>
-        <Button onClick={()=>go("shop")}>Shop products</Button>
-        <button className="ml-5" onClick={()=>run(async()=>{await api("logout");await load();go("home")})}>Sign out</button>
-      </div>
+      if (user.review && ["account", "orders", "result"].includes(page))
+        return (
+          <div className="panel narrow">
+            <h2>My account</h2>
+            <p className="my-5">
+              You can review delivery details and payment options. Card payments
+              are currently unavailable.
+            </p>
+            <div className="row mb-4">
+              <a className="link" href="#bag">
+                Shopping bag ({count})
+              </a>
+              <a className="link" href="#wishlist">
+                Wishlist ({wish.length})
+              </a>
+            </div>
+            <Button onClick={() => go("shop")}>Shop products</Button>
+            <button
+              className="ml-5"
+              onClick={() =>
+                run(async () => {
+                  await api("logout");
+                  Z({});
+                  await load();
+                  go("home");
+                })
+              }
+            >
+              Sign out
+            </button>
+          </div>
+        );
       let saved = me.addresses[0]?.data || {};
       if (page === "info" || page === "address")
         return (
@@ -794,12 +880,28 @@ export default function Home({initialCatalog}:any) {
             className="panel narrow"
             onSubmit={(e) => {
               let d = values(e);
-              Z({ ...addr, ...d });
+              if (
+                page === "info" &&
+                !contact({ phone: d.phone, countryCode: d.countryCode })
+              )
+                return N("Enter a valid mobile number for your country");
+              Z({
+                ...addr,
+                ...(page === "info"
+                  ? {
+                      country: contact({
+                        phone: d.phone,
+                        countryCode: d.countryCode,
+                      })?.country,
+                    }
+                  : {}),
+                ...d,
+              });
               go(page === "info" ? "address" : "summary");
             }}
           >
             <h2>{page === "info" ? "1 · Contact" : "2 · Delivery address"}</h2>
-            <p>{user.email}</p>
+            {!user.review && <p>{user.email}</p>}
             <Fields
               key={page}
               names={
@@ -962,20 +1064,24 @@ export default function Home({initialCatalog}:any) {
     return (
       <div className="p-12">
         {startupError || "Loading Modo…"}
-        {startupError && <button className="link ml-3" onClick={() => location.reload()}>Retry</button>}
+        {startupError && (
+          <button className="link ml-3" onClick={() => location.reload()}>
+            Retry
+          </button>
+        )}
       </div>
     );
   return (
     <>
       <Head>
         <title>Modo · Everyday Store</title>
-        {site.image && <link rel="preload" as="image" href={site.image}/>}
+        {site.image && <link rel="preload" as="image" href={site.image} />}
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <div className="promo">
         <Truck size={16} />{" "}
         {db.preview
-          ? "USD · Review mode · Payments disabled"
+          ? "USD · Card payments currently unavailable"
           : "Free delivery on orders of $50 and above"}
       </div>
       <header>
@@ -1110,7 +1216,12 @@ export default function Home({initialCatalog}:any) {
           </div>
         </div>
       )}
-      {startupError && !busy && !note && <div className="toast">Store connection failed. <button onClick={()=>location.reload()}>Retry</button></div>}
+      {startupError && !busy && !note && (
+        <div className="toast">
+          Store connection failed.{" "}
+          <button onClick={() => location.reload()}>Retry</button>
+        </div>
+      )}
       {(busy || note) && (
         <div className="toast">{busy ? "Working…" : note}</div>
       )}
