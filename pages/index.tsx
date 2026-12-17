@@ -1,7 +1,7 @@
 import { Mobile } from "../components/Mobile";
 import { browserProfile } from "../browser-profile.mjs";
 import { contact, checkoutDetails } from "../contact.mjs";
-import { useState as state, useEffect as effect } from "react";
+import { useState as state, useEffect as effect, useRef } from "react";
 import Head from "next/head";
 import {
   Truck,
@@ -57,6 +57,7 @@ export async function getStaticProps() {
   };
 }
 export default function Home({ initialCatalog }: any) {
+  const registrationDialog = useRef<HTMLDialogElement>(null);
   let [route, R] = state("home"),
     [db, D] = state<any>(initialCatalog),
     [startupError, setStartupError] = state(""),
@@ -671,13 +672,12 @@ export default function Home({ initialCatalog }: any) {
                 await load();
                 go(count ? "bag" : "account");
               } else {
-                N(
-                  page === "register"
-                    ? "Account created. Sign in now."
-                    : page === "forgot"
-                      ? "Check your email"
-                      : "Success. Sign in now.",
-                );
+                if (page === "register") {
+                  N("");
+                  registrationDialog.current?.showModal();
+                } else {
+                  N(page === "forgot" ? "Check your email" : "Success. Sign in now.");
+                }
                 go("login");
               }
             });
@@ -1157,6 +1157,20 @@ export default function Home({ initialCatalog }: any) {
         {site.image && <link rel="preload" as="image" href={site.image} />}
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
+      <dialog
+        ref={registrationDialog}
+        aria-labelledby="registration-success"
+        className="m-auto w-96 max-w-[92vw] rounded-3xl p-8 text-center shadow-xl backdrop:bg-slate-950/50"
+      >
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+          <Check size={30} aria-hidden="true" />
+        </div>
+        <h2 id="registration-success" className="mt-4 text-2xl">Account created successfully!</h2>
+        <p className="my-4 text-slate-600">Sign in with your email and password to start shopping.</p>
+        <form method="dialog">
+          <Button className="w-full">Sign in</Button>
+        </form>
+      </dialog>
       <div className="promo">
         <Truck size={16} />{" "}
         {db.preview
