@@ -136,7 +136,7 @@ export default function Home({initialCatalog}:any) {
   }, [route, items]);
   function save(lines: any[], wishlist = wish, msg = "") {
     return run(async () => {
-      if (user) await api("cart", { items: lines, wishlist });
+      if (user && !user.review) await api("cart", { items: lines, wishlist });
       else localStorage.bag = JSON.stringify({ items: lines, wishlist });
       I(lines);
       W(wishlist);
@@ -616,8 +616,10 @@ export default function Home({initialCatalog}:any) {
             run(async () => {
               let r = await api(page, { ...d, token: arg });
               if (page === "login") {
-                await api("cart", { merge: true, items, wishlist: wish });
-                localStorage.removeItem("bag");
+                if(!r.review){
+                  await api("cart", { merge: true, items, wishlist: wish });
+                  localStorage.removeItem("bag");
+                }
                 await load();
                 go(count ? "bag" : "account");
               } else if (r.link) {
@@ -751,7 +753,7 @@ export default function Home({initialCatalog}:any) {
                 )}
                 <Button
                   className="w-full"
-                  disabled={db.preview || !bill || busy}
+                  disabled={(db.preview && page==="summary") || !bill || busy}
                   onClick={() => {
                     if (!user) return go("login");
                     if (page === "bag") return go("info");
@@ -770,7 +772,7 @@ export default function Home({initialCatalog}:any) {
                     );
                   }}
                 >
-                  {page === "bag" ? "Checkout" : "5 · Place order"}
+                  {page === "bag" ? "Checkout" : db.preview ? "Test preview · Payment disabled" : "5 · Place order"}
                 </Button>
               </div>
             )}
@@ -778,6 +780,13 @@ export default function Home({initialCatalog}:any) {
         </>
       );
     if (user) {
+      if(user.review && ["account","orders","result"].includes(page))return <div className="panel narrow">
+        <h2>Test customer account</h2>
+        <p>{user.email}</p>
+        <p className="my-5">Use the sample delivery details to review checkout. Payments and order submission are disabled.</p>
+        <Button onClick={()=>go("shop")}>Shop products</Button>
+        <button className="ml-5" onClick={()=>run(async()=>{await api("logout");await load();go("home")})}>Sign out</button>
+      </div>
       let saved = me.addresses[0]?.data || {};
       if (page === "info" || page === "address")
         return (
@@ -966,7 +975,7 @@ export default function Home({initialCatalog}:any) {
       <div className="promo">
         <Truck size={16} />{" "}
         {db.preview
-          ? "USD prices · Checkout unavailable"
+          ? "USD · Review mode · Payments disabled"
           : "Free delivery on orders of $50 and above"}
       </div>
       <header>

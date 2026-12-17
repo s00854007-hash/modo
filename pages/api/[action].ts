@@ -414,7 +414,25 @@ export default async function handler(req, res) {
     if (action === "webhook") verify(raw, req.headers);
     if ((env.NODE_ENV === "production" || env.VERCEL) && !env.DATABASE_URL) {
       if (action === "catalog") return res.json(require("../../preview.json"));
-      if (action === "me") return res.json({});
+      const reviewer = "review@my-modo.example";
+      const enabled = Date.now() < Date.parse("2027-01-17T00:00:00Z");
+      const authorized = (token:string) => enabled && digest(token)==="3c5899900b5fd970da725abd7fe37bb94b58b8426b40cd52aa6e8088881e8db2";
+      if(action==="login"){
+        const {email,password,staff}=JSON.parse(raw.toString());
+        check(!staff && email?.trim().toLowerCase()===reviewer && typeof password==="string" && password.length<=128,"Invalid reviewer login");
+        const token=await hash(password,"modo-review-20261217");
+        check(authorized(token),"Invalid or expired reviewer login");
+        res.setHeader("Set-Cookie","__Host-review="+token+"; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600");
+        return res.json({review:true});
+      }
+      if(action==="logout"){
+        res.setHeader("Set-Cookie","__Host-review=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+        return res.json({});
+      }
+      if (action === "me") return res.json(authorized(req.cookies["__Host-review"]) ? {
+        user:{name:"Test Customer",email:reviewer,review:true,data:{countryCode:"US",country:"United States",phone:"2025550123"}},
+        addresses:[{data:{house:"100",street:"Example Street",city:"New York",state:"NY",pin:"10001",country:"United States"}}],orders:[]
+      } : {});
       if (action === "quote") {
         const { products } = require("../../preview.json");
         const rows = products.flatMap((p) =>
