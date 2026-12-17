@@ -34,3 +34,12 @@ create index if not exists order_lines on order_items(oid);
 create index if not exists collection on products(category);
 create or replace function stamp() returns trigger language plpgsql as $$ begin new.updated=now();return new;end $$;
 do $$ declare t record;begin for t in select tablename from pg_tables where schemaname=current_schema() and tablename in ('users','products','inventory','orders','payments','categories','coupons','refunds','website_banners','shipments','cart_items','product_reviews','return_requests','user_roles','product_images','brands','outbox') loop execute format('create or replace trigger stamp before update on %I for each row execute function stamp()',t.tablename);end loop;end $$;
+-- Support USD cents on both existing and newly initialized stores.
+do $$ begin
+  if exists(select 1 from information_schema.columns where table_schema=current_schema() and table_name='products' and column_name='price' and data_type='integer') then
+    alter table products alter column price type numeric(12,2), alter column original type numeric(12,2);
+    alter table orders alter column total type numeric(12,2);
+    alter table order_items alter column price type numeric(12,2);
+    alter table refunds alter column amount type numeric(12,2);
+  end if;
+end $$;

@@ -25,6 +25,7 @@ export function database() {
       max: 3,
       idle_timeout: 15,
       types: {
+        decimal: { to: 1700, from: [1700], parse: Number, serialize: String },
         jsonText: {
           to: 3802,
           from: [3802],

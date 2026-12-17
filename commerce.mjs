@@ -135,6 +135,19 @@ export async function history(q, id, status) {
       "Order #" + id + " · " + status,
     );
 }
+export function cents(usd) {
+  const n = Math.round(Number(usd) * 100);
+  check(
+    Number.isSafeInteger(n) && n / 100 === Number(usd),
+    "Use at most two decimal places.",
+  );
+  return n;
+}
+function convert(usd, paise) {
+  const scaled = cents(usd) * paise;
+  check(Number.isSafeInteger(scaled));
+  return Math.round(scaled / 100) / 100;
+}
 let cachedRate;
 export async function inrCharge(total) {
   const now = Date.now();
@@ -164,11 +177,10 @@ export async function inrCharge(total) {
     cachedRate = { paise, date: data.date, until: now + 300000 };
   }
   const { paise, date } = cachedRate;
-  check(Number.isSafeInteger(total * paise));
-  return { currency: "INR", amount: (total * paise) / 100, paise, date };
+  return { currency: "INR", amount: convert(total, paise), paise, date };
 }
 export function charge(o) {
-  return o.data.charge ?? { currency: "USD", amount: o.total };
+  return o.data.charge ?? { currency: "USD", amount: +o.total };
 }
 export async function quote(q, items) {
   check(
@@ -176,7 +188,7 @@ export async function quote(q, items) {
     "Your bag is empty",
   );
   let lines = [],
-    subtotal = 0,
+    subtotalCents = 0,
     seen = new Set();
   for (let { variant, qty } of [...items].sort(
     (a, b) => a.variant - b.variant,
@@ -195,11 +207,12 @@ export async function quote(q, items) {
     );
     check(p && +p.available >= qty, "Stock changed. Please update your bag.");
     lines.push({ ...p, variant, qty });
-    subtotal += p.price * qty;
+    subtotalCents += cents(p.price) * qty;
   }
-  const shipping = subtotal >= 50 ? 0 : 5;
-  const total = subtotal + shipping;
-  check(Number.isSafeInteger(total) && total > 0);
+  const subtotal = subtotalCents / 100;
+  const shipping = subtotalCents >= 5000 ? 0 : 5;
+  const total = (subtotalCents + shipping * 100) / 100;
+  check(cents(total) > 0);
   const gst =
     Math.round(
       lines.reduce(
@@ -223,7 +236,7 @@ export async function place(q, uid, b) {
   );
   if (old) {
     check(
-      old.total === b.total && old.data.charge?.amount === b.inr,
+      +old.total === b.total && old.data.charge?.amount === b.inr,
       "Check your existing order before retrying.",
     );
     return old;
@@ -379,19 +392,20 @@ export async function settle(q, o, p) {
 export async function refund(q, o, amount) {
   check(o.data.currency === "USD");
   let [p] = await q("select * from payments where oid=$1", o.id);
-  let [{ used }] = await q(
-    "select coalesce(sum(amount),0) used from refunds where oid=$1 and status!='failed'",
+  let [{ used, returned }] = await q(
+    "select coalesce(sum(amount),0) used, coalesce(sum((data->>'amount')::numeric),0) returned from refunds where oid=$1 and status!='failed'",
     o.id,
   );
   check(
-    p.pid &&
-      Number.isInteger(amount) &&
-      amount > 0 &&
-      +used + amount <= o.total,
+    p.pid && cents(amount) > 0 && cents(used) + cents(amount) <= cents(o.total),
     "Refund exceeds balance",
   );
   const refundAmount = o.data.charge
-    ? (amount * o.data.charge.paise) / 100
+    ? (cents(
+        convert((cents(used) + cents(amount)) / 100, o.data.charge.paise),
+      ) -
+        cents(returned)) /
+      100
     : amount;
   let r = { id: crypto.randomUUID(), status: "processed" };
   if (!demo()) {
@@ -430,7 +444,7 @@ export async function syncRefund(q, o) {
     await q(
       "update payments set status=$2 where oid=$1",
       o.id,
-      +paid === o.total ? "Refunded" : "Partially Refunded",
+      +paid === +o.total ? "Refunded" : "Partially Refunded",
     );
   await q(
     "insert into outbox(email,name) select email,$2 from users where id=$1",

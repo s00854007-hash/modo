@@ -288,6 +288,15 @@ test("full shopping flow", async (t) => {
     remote = body;
     return Response.json({ ...body, payment_session_id: "session_test" });
   });
+  await db.exec("update products set price=0.30");
+  const small = await request("quote", {
+    items: [{ variant: 2, qty: 1 }],
+    payment: true,
+  });
+  assert.equal(small.subtotal, 0.3);
+  assert.equal(small.total, 5.3);
+  assert.equal(small.charge.amount, 457.07);
+  await db.exec("update products set price=1000");
   const priced = await request("quote", {
     items: [{ variant: 2, qty: 2 }],
     payment: true,

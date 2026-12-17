@@ -398,7 +398,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         status: b.fail ? "failed" : "captured",
         order_id: o.gateway,
         currency: "USD",
-        amount: o.total,
+        amount: +o.total,
         method: "Simulation",
       });
     else {
