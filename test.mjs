@@ -158,6 +158,25 @@ test("full shopping flow", async (t) => {
     nonce: crypto.randomUUID(),
     total: 2000,
   };
+  assert.match((await request("place", order)).error, /delivery address/);
+  await request("address", { address });
+  for (const field of [
+    "name",
+    "countryCode",
+    "phone",
+    "street",
+    "pin",
+    "country",
+  ]) {
+    assert.ok(
+      (
+        await request("place", {
+          ...order,
+          address: { ...order.address, [field]: " " },
+        })
+      ).error,
+    );
+  }
   assert.ok((await request("place", { ...order, total: 1 })).error);
   let o = await request("place", order);
   assert.equal(o.amount, 2000);
@@ -273,7 +292,18 @@ test("full shopping flow", async (t) => {
   assert.equal((await request("me")).orders[0].payment, "Partially Refunded");
 });
 
-import { checkoutDetails } from "./contact.mjs";
+import { checkoutDetails, contactError } from "./contact.mjs";
+test("ordering requires complete profile contact details", () => {
+  const profile = {
+    name: "Alex",
+    email: "alex@example.com",
+    countryCode: "US",
+    phone: "2025550123",
+  };
+  assert.equal(contactError(profile), "");
+  for (const key of Object.keys(profile))
+    assert.ok(contactError({ ...profile, [key]: " " }));
+});
 test("checkout combines profile and delivery address without mixing countries", () => {
   const user = {
     name: "Alex",

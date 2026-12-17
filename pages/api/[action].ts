@@ -1,5 +1,5 @@
 import { hash, tx } from "../../db.mjs";
-import { contact } from "../../contact.mjs";
+import { contact, addressError } from "../../contact.mjs";
 import {
   check,
   json,
@@ -300,13 +300,10 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       await q("delete from sessions where uid=$1 and token<>$2", uid, cookie);
     }
   } else if (action === "address") {
-    if (b.address)
-      check(
-        ["house", "street", "city", "state", "pin", "country"].every(
-          (k) => typeof b.address[k] === "string" && b.address[k].trim(),
-        ),
-        "Complete the delivery address",
-      );
+    if (b.address || !id) {
+      const error = addressError(b.address);
+      check(!error, error);
+    }
     if (id && b.address)
       check(
         (

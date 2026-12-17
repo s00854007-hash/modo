@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button, api, values } from "./ui";
 import { Mobile } from "./Mobile";
-import { contact } from "../contact.mjs";
+import { contact, contactError, addressError } from "../contact.mjs";
 
 const addressFields = {
   house: "House or building",
@@ -35,6 +35,12 @@ export default function Account({
   children,
 }: any) {
   const { user, addresses, orders } = me;
+  const issue = contactError({
+    ...user.data,
+    name: user.name,
+    email: user.email,
+  });
+  const deliveryIssue = addressError(addresses[0]?.data);
   const [editing, edit] = useState<any>(null);
   const [revision, reset] = useState(0);
   const initial = (user.name?.trim() || user.email)
@@ -58,6 +64,11 @@ export default function Account({
       : [{ key: "security", title: "Password", icon: ShieldCheck }]),
   ];
   async function save(action: string, body: any, message: string) {
+    const error =
+      action === "profile"
+        ? contactError({ ...body, email: user.email })
+        : body.address && addressError(body.address);
+    if (error) throw Error(error);
     if (user.review) {
       const data = action === "profile" ? contact(body) : user.data;
       if (!data) throw Error("Check the mobile number and country");
@@ -166,6 +177,38 @@ export default function Account({
             <p className="text-sm text-slate-600">
               Profile changes stay in this tab until you sign out or close it.
             </p>
+          )}
+          {["profile", "addresses"].includes(section) && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-blue-50 p-4"
+            >
+              <span>
+                {issue ||
+                  deliveryIssue ||
+                  "Your details are ready for checkout."}
+              </span>
+              {issue ? (
+                section !== "profile" && (
+                  <a className="font-semibold text-blue-700" href="#account">
+                    Update profile
+                  </a>
+                )
+              ) : deliveryIssue ? (
+                section !== "addresses" && (
+                  <a
+                    className="font-semibold text-blue-700"
+                    href="#account/addresses"
+                  >
+                    Manage addresses
+                  </a>
+                )
+              ) : (
+                <a className="font-semibold text-blue-700" href="#bag">
+                  View shopping bag
+                </a>
+              )}
+            </div>
           )}
           {section === "profile" && (
             <>

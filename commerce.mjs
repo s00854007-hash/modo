@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { contact } from "./contact.mjs";
+import { contact, contactError, addressError } from "./contact.mjs";
 export const json = JSON.stringify;
 export function check(x, msg = "Invalid request") {
   if (!x) throw Object.assign(Error(msg), { safe: true });
@@ -141,23 +141,31 @@ export async function quote(q, items) {
   return { currency: "USD", subtotal, shipping, gst, total, lines };
 }
 export async function place(q, uid, b) {
-  await q("select id from users where id=$1 for update", uid);
+  const [profile] = await q(
+    "select name,email,data from users where id=$1 and active for update",
+    uid,
+  );
+  check(profile, "Please sign in");
   let [old] = await q(
     "select * from orders where nonce=$1 and uid=$2",
     b.nonce,
     uid,
   );
   if (old) return old;
-  let a = b.address;
-  check(
-    a &&
-      ["name", "house", "street", "city", "state", "country"].every(
-        (k) => typeof a[k] === "string" && a[k].trim(),
-      ) &&
-      /^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$/.test(a.pin) &&
-      contact(a),
-    "Check delivery details",
+  const [saved] = await q(
+    "select data from addresses where uid=$1 order by id desc limit 1 for share",
+    uid,
   );
+  const missing =
+    contactError({
+      ...profile.data,
+      name: profile.name,
+      email: profile.email,
+    }) || addressError(saved?.data);
+  check(!missing, missing);
+  const a = { ...b.address, email: profile.email };
+  const invalid = contactError(a) || addressError(a);
+  check(!invalid, invalid);
   const mobile = contact(a);
   a.phone = mobile.internationalPhone;
   let bill = await quote(q, b.items);
@@ -190,6 +198,8 @@ export async function place(q, uid, b) {
         order_currency: "USD",
         customer_details: {
           customer_id: "user_" + uid,
+          customer_email: profile.email,
+          customer_name: a.name.trim(),
           customer_phone:
             mobile.countryCode === "IN"
               ? mobile.phone

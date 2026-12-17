@@ -1,7 +1,12 @@
 import Account from "../components/Account";
 import { Mobile } from "../components/Mobile";
 import { browserProfile } from "../browser-profile.mjs";
-import { contact, checkoutDetails } from "../contact.mjs";
+import {
+  contact,
+  checkoutDetails,
+  contactError,
+  addressError,
+} from "../contact.mjs";
 import { useState as state, useEffect as effect, useRef } from "react";
 import Head from "next/head";
 import {
@@ -724,7 +729,34 @@ export default function Home({ initialCatalog }: any) {
           </div>
         </form>
       );
-    if (["summary", "payment"].includes(page) && (!user || !addr.pin))
+    if (user && ["info", "address", "summary", "payment"].includes(page)) {
+      const profileIssue = contactError({
+        ...user.data,
+        name: user.name,
+        email: user.email,
+      });
+      const addressIssue = addressError(me.addresses[0]?.data);
+      if (profileIssue || addressIssue)
+        return (
+          <div className="panel narrow">
+            <h2>Complete your profile</h2>
+            <p className="my-4">
+              To order, save your full name, email, country code, mobile number
+              and delivery address.
+            </p>
+            <p className="mb-4 font-semibold">{profileIssue || addressIssue}</p>
+            <Button asChild>
+              <a href={profileIssue ? "#account" : "#account/addresses"}>
+                {profileIssue ? "Update my profile" : "Save a delivery address"}
+              </a>
+            </Button>
+          </div>
+        );
+    }
+    if (
+      ["summary", "payment"].includes(page) &&
+      (!user || contactError(addr) || addressError(addr))
+    )
       return (
         <div className="panel narrow">
           <h2>Checkout</h2>
@@ -890,11 +922,11 @@ export default function Home({ initialCatalog }: any) {
             className="panel narrow"
             onSubmit={(e) => {
               let d = values(e);
-              if (
-                page === "info" &&
-                !contact({ phone: d.phone, countryCode: d.countryCode })
-              )
-                return N("Enter a valid mobile number for your country");
+              const error =
+                page === "info"
+                  ? contactError({ ...details, ...d })
+                  : addressError(d);
+              if (error) return N(error);
               Z({
                 ...details,
                 ...d,

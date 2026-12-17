@@ -3,6 +3,36 @@ import {
   isSupportedCountry,
 } from "libphonenumber-js";
 
+export function contactError(details) {
+  if (!details || typeof details.name !== "string" || !details.name.trim())
+    return "Enter your full name";
+  if (
+    typeof details.email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)
+  )
+    return "A valid account email is required";
+  if (!details.countryCode) return "Select your mobile country code";
+  if (!contact(details))
+    return "Enter a valid mobile number for the selected country";
+  return "";
+}
+
+export function addressError(address) {
+  if (
+    !address ||
+    !["house", "street", "city", "state", "country"].every(
+      (k) => typeof address[k] === "string" && address[k].trim(),
+    )
+  )
+    return "Complete your delivery address";
+  if (
+    typeof address.pin !== "string" ||
+    !/^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$/.test(address.pin.trim())
+  )
+    return "Enter a valid postal code";
+  return "";
+}
+
 export function checkoutDetails(user, saved = {}, draft = {}) {
   const { phone, countryCode, country } = user.data || {};
   return {
