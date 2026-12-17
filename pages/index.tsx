@@ -676,7 +676,11 @@ export default function Home({ initialCatalog }: any) {
                   N("");
                   registrationDialog.current?.showModal();
                 } else {
-                  N(page === "forgot" ? "Check your email" : "Success. Sign in now.");
+                  N(
+                    page === "forgot"
+                      ? "Check your email"
+                      : "Success. Sign in now.",
+                  );
                 }
                 go("login");
               }
@@ -838,7 +842,7 @@ export default function Home({ initialCatalog }: any) {
                           <strong>Credit or debit card</strong>
                           <p>Cashfree · USD</p>
                         </div>
-                        {db.preview && (
+                        {(db.preview || db.paymentsUnavailable) && (
                           <p role="status" className="mb-4">
                             Card payments are currently unavailable. No order
                             has been placed and no payment has been taken.
@@ -862,7 +866,7 @@ export default function Home({ initialCatalog }: any) {
                     }
                     if (!addr.pin) return go("address");
                     if (page === "summary") return go("payment");
-                    if (db.preview) return go("bag");
+                    if (db.preview || db.paymentsUnavailable) return go("bag");
                     let key = nonce || crypto.randomUUID();
                     J(key);
                     run(async () =>
@@ -881,7 +885,7 @@ export default function Home({ initialCatalog }: any) {
                     ? "Checkout"
                     : page === "summary"
                       ? "Continue to payment"
-                      : db.preview
+                      : db.preview || db.paymentsUnavailable
                         ? "Return to bag"
                         : "Place order and pay"}
                 </Button>
@@ -1165,15 +1169,19 @@ export default function Home({ initialCatalog }: any) {
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-100 text-emerald-700">
           <Check size={30} aria-hidden="true" />
         </div>
-        <h2 id="registration-success" className="mt-4 text-2xl">Account created successfully!</h2>
-        <p className="my-4 text-slate-600">Sign in with your email and password to start shopping.</p>
+        <h2 id="registration-success" className="mt-4 text-2xl">
+          Account created successfully!
+        </h2>
+        <p className="my-4 text-slate-600">
+          Sign in with your email and password to start shopping.
+        </p>
         <form method="dialog">
           <Button className="w-full">Sign in</Button>
         </form>
       </dialog>
       <div className="promo">
         <Truck size={16} />{" "}
-        {db.preview
+        {db.preview || db.paymentsUnavailable
           ? "USD · Card payments currently unavailable"
           : "Free delivery on orders of $50 and above"}
       </div>

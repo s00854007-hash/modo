@@ -1,10 +1,19 @@
-import { database, hash, tx } from "./db.mjs";
+import { database, hash, tx, isSupabase } from "./db.mjs";
 import { readFileSync } from "node:fs";
 import env from "@next/env";
 env.loadEnvConfig(process.cwd(), true);
 const db = database();
 const sql = readFileSync("migration.sql", "utf8");
-if (db.begin) await db.unsafe(sql);
+if (isSupabase())
+  await db.begin(async (s) => {
+    await s.unsafe("create schema if not exists modo");
+    await s.unsafe(
+      "revoke all on schema modo from public, anon, authenticated",
+    );
+    await s.unsafe("set local search_path to modo");
+    await s.unsafe(sql);
+  });
+else if (db.begin) await db.unsafe(sql);
 else await db.exec(sql);
 await tx(async (q) => {
   if (!(await q("select id from roles")).length) {

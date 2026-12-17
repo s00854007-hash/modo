@@ -5,7 +5,8 @@ export function check(x, msg = "Invalid request") {
   if (!x) throw Object.assign(Error(msg), { safe: true });
 }
 export const env = process.env;
-export const demo = () => env.NODE_ENV !== "production" && !env.CASHFREE_APP_ID;
+export const demo = () =>
+  env.NODE_ENV !== "production" && !env.DATABASE_URL && !env.CASHFREE_APP_ID;
 export const mode = () =>
   env.CASHFREE_MODE === "production" ? "production" : "sandbox";
 export function verify(raw, headers) {

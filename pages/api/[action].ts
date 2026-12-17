@@ -68,6 +68,8 @@ async function run(q, req, res, action, b, raw) {
   if (action === "catalog") {
     return {
       demo: demo(),
+      paymentsUnavailable:
+        !demo() && !(env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY),
       products:
         await q(`select (select coalesce(sum(l.qty),0) from order_items l join orders o on l.oid=o.id join product_variants pv on pv.id=l.variant where pv.product=p.id and o.status not in ('Pending Payment','Cancelled','Returned')) sold,p.id,p.name,p.price,p.original,p.category,p.sku,p.data-'cost'-'barcode'-'min' data,b.name brand,
 (select json_agg(url order by id) from product_images where product=p.id) images,
