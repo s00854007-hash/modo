@@ -1146,7 +1146,7 @@ export default function Home({ initialCatalog }: any) {
         <Truck size={16} />{" "}
         {db.preview || db.paymentsUnavailable
           ? "USD · Card payments currently unavailable"
-          : "Free delivery on orders of $50 and above"}
+          : "Free delivery on all orders"}
       </div>
       <header>
         <div className="wrap top">

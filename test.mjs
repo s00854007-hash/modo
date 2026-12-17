@@ -294,8 +294,9 @@ test("full shopping flow", async (t) => {
     payment: true,
   });
   assert.equal(small.subtotal, 0.3);
-  assert.equal(small.total, 5.3);
-  assert.equal(small.charge.amount, 457.07);
+  assert.equal(small.shipping, 0);
+  assert.equal(small.total, 0.3);
+  assert.equal(small.charge.amount, 25.87);
   await db.exec("update products set price=1000");
   const priced = await request("quote", {
     items: [{ variant: 2, qty: 2 }],

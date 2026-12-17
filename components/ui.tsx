@@ -108,7 +108,7 @@ export function Totals({ bill: b }: any) {
       }).map(([k, v]) => (
         <div className="row last:font-bold" key={k}>
           {k}
-          <span>{money(v)}</span>
+          <span>{k === "Delivery" && v === 0 ? "Free" : money(v)}</span>
         </div>
       ))}
     </div>

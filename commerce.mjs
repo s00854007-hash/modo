@@ -210,8 +210,8 @@ export async function quote(q, items) {
     subtotalCents += cents(p.price) * qty;
   }
   const subtotal = subtotalCents / 100;
-  const shipping = subtotalCents >= 5000 ? 0 : 5;
-  const total = (subtotalCents + shipping * 100) / 100;
+  const shipping = 0;
+  const total = subtotal;
   check(cents(total) > 0);
   const gst =
     Math.round(
