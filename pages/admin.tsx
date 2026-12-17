@@ -1,5 +1,44 @@
 import { useState, useEffect } from "react";
 import { api, Button, Receipt, Fields, values, money } from "../components/ui";
+import { ImageOff } from "lucide-react";
+
+function productPhotos(images = "") {
+  return (images || "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter((url) => /^(https:\/\/|\/(?!\/))/.test(url));
+}
+
+function ProductPhoto({
+  src,
+  name,
+  large = false,
+}: {
+  src?: string;
+  name: string;
+  large?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const size = large ? "w-64 h-64" : "w-16 h-16";
+  return src && !failed ? (
+    <img
+      src={src}
+      alt={name}
+      loading="lazy"
+      className={size + " shrink-0 rounded-xl object-contain bg-gray-50"}
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <span
+      className={
+        size + " grid place-items-center rounded-xl bg-gray-100 text-gray-500"
+      }
+      title="Image unavailable"
+    >
+      <ImageOff aria-label="Image unavailable" />
+    </span>
+  );
+}
 const forms: any = {
   products:
     "name sku barcode description category brand cost price original gst min variants stock attributes images seo featured active",
@@ -359,32 +398,90 @@ export default function Admin() {
               <table>
                 <thead>
                   <tr>
-                    <th></th>
-                    {keys.map((x) => (
-                      <th key={x}>{x}</th>
-                    ))}
+                    {section === "products" ? (
+                      <>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th></th>
+                      </>
+                    ) : (
+                      <>
+                        <th></th>
+                        {keys.map((x) => (
+                          <th key={x}>{x}</th>
+                        ))}
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {rows
                     .slice(page * 12, page * 12 + 12)
-                    .map((r: any, i: number) => (
-                      <tr key={i}>
-                        <td>
-                          <button
-                            className="link"
-                            onClick={() =>
-                              E({ ...r.data, ...r, ...r.shipment })
-                            }
-                          >
-                            Open
-                          </button>
-                        </td>
-                        {keys.map((x) => (
-                          <td key={x}>{fmt(r[x])}</td>
-                        ))}
-                      </tr>
-                    ))}
+                    .map((r: any, i: number) =>
+                      section === "products" ? (
+                        <tr key={r.id}>
+                          <td>
+                            <button
+                              className="flex items-center gap-3 text-left whitespace-normal"
+                              onClick={() => E({ ...r.data, ...r })}
+                            >
+                              <ProductPhoto
+                                key={r.images}
+                                src={productPhotos(r.images)[0]}
+                                name={r.name}
+                              />
+                              <span className="font-semibold">
+                                {r.name}
+                                <small className="block font-normal">
+                                  {r.sku}
+                                </small>
+                              </span>
+                            </button>
+                          </td>
+                          <td>
+                            {data.categories?.find(
+                              (c: any) => c.id === r.category,
+                            )?.name || r.category}
+                          </td>
+                          <td>{money(r.price)}</td>
+                          <td>
+                            <span
+                              className={
+                                r.active ? "text-green-700" : "text-gray-500"
+                              }
+                            >
+                              {r.active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td>
+                            <button
+                              className="link"
+                              onClick={() => E({ ...r.data, ...r })}
+                            >
+                              Open
+                            </button>
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr key={i}>
+                          <td>
+                            <button
+                              className="link"
+                              onClick={() =>
+                                E({ ...r.data, ...r, ...r.shipment })
+                              }
+                            >
+                              Open
+                            </button>
+                          </td>
+                          {keys.map((x) => (
+                            <td key={x}>{fmt(r[x])}</td>
+                          ))}
+                        </tr>
+                      ),
+                    )}
                 </tbody>
               </table>
               {!rows.length && "No records"}
@@ -414,6 +511,17 @@ export default function Admin() {
               </h3>
               {k === "orders" ? (
                 <Receipt o={edit} />
+              ) : k === "products" ? (
+                <div className="flex gap-3 overflow-x-auto">
+                  {productPhotos(edit.images).map((src, i) => (
+                    <ProductPhoto
+                      large
+                      key={src + i}
+                      src={src}
+                      name={edit.name || "Product preview"}
+                    />
+                  ))}
+                </div>
               ) : (
                 <pre className="whitespace-pre-wrap break-words text-xs">
                   {JSON.stringify(edit, null, 2)}
