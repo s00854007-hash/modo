@@ -519,20 +519,6 @@ export default function Home({ initialCatalog }: any) {
           ) : (
             <p>Be the first to review a product.</p>
           )}
-          <form
-            className="panel my-10"
-            onSubmit={(e) => {
-              let data = values(e);
-              run(async () => {
-                await api("subscribe", data);
-                N("Subscribed");
-              });
-            }}
-          >
-            <h3>Get new arrivals and offers by email</h3>
-            <Fields names="email" />
-            <Button>Subscribe</Button>
-          </form>
         </>
       );
     if (
@@ -1269,19 +1255,30 @@ export default function Home({ initialCatalog }: any) {
       </header>
       <main className="wrap">{content()}</main>
       <footer>
-        <div className="wrap flex gap-6 flex-wrap">
-          <strong>modo</strong>
-          <a href={"mailto:" + site.contact}>{site.contact}</a>
-          {["about", "terms", "privacy", "returns", "shipping", "contact"].map(
-            (s) => (
+        <div className="wrap footer-inner">
+          <div className="footer-brand">
+            <a href="#home" className="text-2xl font-bold tracking-tight">
+              modo
+            </a>
+            <a href={"mailto:" + site.contact}>{site.contact}</a>
+          </div>
+          <div className="footer-links">
+            {[
+              "about",
+              "terms",
+              "privacy",
+              "returns",
+              "shipping",
+              "contact",
+            ].map((s) => (
               <a className="capitalize" key={s} href={"#" + s}>
                 {s}
               </a>
-            ),
-          )}
-          {site.social?.startsWith("https://") && (
-            <a href={site.social}>Social</a>
-          )}
+            ))}
+            {site.social?.startsWith("https://") && (
+              <a href={site.social}>Social</a>
+            )}
+          </div>
         </div>
       </footer>
       {(quick || test) && (

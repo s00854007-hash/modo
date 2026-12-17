@@ -148,7 +148,7 @@ nav a:last-child {
   display: none;
 }
 main.wrap {
-  margin: 24px auto 90px;
+  margin: 24px auto 56px;
   min-height: 60vh;
 }
 .hero {
@@ -343,7 +343,48 @@ small {
 footer {
   background: #101a33;
   color: white;
-  padding: 45px 0;
+  padding: 32px 0;
+  font-size: 14px;
+}
+.footer-inner,
+.footer-brand,
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.footer-inner {
+  justify-content: space-between;
+}
+.footer-brand a:last-child {
+  color: #c9d6ee;
+  overflow-wrap: anywhere;
+}
+.footer-links {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 900px) {
+  .footer-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .footer-links {
+    justify-content: flex-start;
+    border-top: 1px solid #ffffff30;
+    padding-top: 18px;
+  }
+}
+@media (max-width: 560px) {
+  .footer-links {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
 }
 .panel,
 .modal {
