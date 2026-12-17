@@ -18,7 +18,7 @@ There is no default staff password. Before seeding, copy .env.example to .env.lo
 
 ### Customer trial
 
-Register with a password of 10 or more characters. In development without Resend, follow Verify locally and press Continue, then sign in. Reset links appear in the server console. Do not expose this development mode publicly. Add a variant to the bag, confirm your country and mobile number and enter your postal code, and follow checkout. Without a Cashfree key, development offers explicit success and failure simulation. No funds move. Retry or cancel unpaid orders in Account. The latest saved address is the default. Totals use whole USD, $5 shipping below $50 and illustrative GST included in line prices. Replace sample rates, prices, marketing copy and policies before launch.
+Register with a password of 10 or more characters. Sign in immediately with the registered email and password. Email ownership is not verified. Without a hosted database, preview registrations are local to the browser and do not grant server access. Reset links appear in the server console. Do not expose this development mode publicly. Add a variant to the bag, confirm your country and mobile number and enter your postal code, and follow checkout. Without a Cashfree key, development offers explicit success and failure simulation. No funds move. Retry or cancel unpaid orders in Account. The latest saved address is the default. Totals use whole USD, $5 shipping below $50 and illustrative GST included in line prices. Replace sample rates, prices, marketing copy and policies before launch.
 
 ### Operations
 

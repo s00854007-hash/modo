@@ -67,10 +67,10 @@ test("full shopping flow", async (t) => {
     countryCode: "US",
     phone: "2025550123",
   });
-  assert.ok(r.link);
-  assert.ok((await request("login", login)).error);
-  await request("verify", { token: r.link.split("/").at(-1) });
-  await request("login", login);
+  assert.deepEqual(r, {});
+  assert.equal((await db.query("select id from outbox")).rows.length, 0);
+  assert.ok((await request("login", { ...login, password: "wrong" })).error);
+  assert.deepEqual(await request("login", login), {});
   assert.equal((await request("me")).user.name, "Test");
   assert.equal(
     (await request("me")).user.data.internationalPhone,
@@ -78,6 +78,8 @@ test("full shopping flow", async (t) => {
   );
   assert.ok((await request("login", { ...login, staff: true })).error);
   await db.exec("insert into user_roles(uid,role) values(1,1)");
+  assert.ok((await request("login", { ...login, staff: true })).error);
+  await db.exec("update users set verified=true where id=1");
   await request("login", { ...login, staff: true });
   let product = {
     staff: true,
@@ -262,4 +264,39 @@ test("checkout combines profile and delivery address without mixing countries", 
   assert.equal(edited.email, user.email);
   assert.equal(edited.city, "Ottawa");
   assert.equal(address.city, "Toronto");
+});
+
+test("preview browser registration and password login", async (t) => {
+  const { browserProfile } = await import("./browser-profile.mjs");
+  for (const k of ["localStorage", "sessionStorage"]) {
+    const map = new Map(),
+      old = Object.getOwnPropertyDescriptor(globalThis, k);
+    Object.defineProperty(globalThis, k, {
+      configurable: true,
+      value: {
+        getItem: (key) => map.get(key),
+        setItem: (key, val) => map.set(key, val),
+      },
+    });
+    t.after(() =>
+      old ? Object.defineProperty(globalThis, k, old) : delete globalThis[k],
+    );
+  }
+  const fields = {
+    email: "buyer@example.org",
+    name: "Alex",
+    password: "a long password",
+    countryCode: "US",
+    phone: "2025550123",
+  };
+  await browserProfile("register", fields);
+  await assert.rejects(browserProfile("register", fields));
+  await assert.rejects(
+    browserProfile("login", { ...fields, password: "wrong" }),
+  );
+  await browserProfile("login", fields);
+  assert.equal(
+    JSON.parse(sessionStorage.getItem("modo-browser-session")).name,
+    "Alex",
+  );
 });

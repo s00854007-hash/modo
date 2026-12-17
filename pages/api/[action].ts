@@ -105,13 +105,14 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       );
       const details = contact(b);
       check(details, "Select a country and enter a valid mobile number");
-      [a] = await q(
-        "insert into users(email,name,password,data) values($1,$2,$3,$4) returning *",
+      await q(
+        "insert into users(email,name,password,data) values($1,$2,$3,$4)",
         email,
         b.name,
         await hash(password),
         json(details),
       );
+      return {};
     }
     if (action === "login") {
       check(
@@ -125,7 +126,6 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
             (await q("select id from user_roles where uid=$1", a.id)).length,
           "Staff access required",
         );
-      else check(a.verified, "Verify your email first");
       let t = random();
       await q(
         "insert into sessions(uid,token,kind,expires) values($1,$2,$3,now()+interval '7 days')",
@@ -145,7 +145,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
     }
     if (a) {
       let t = random(),
-        kind = action === "register" ? "verify" : "reset";
+        kind = "reset";
       await q(
         "insert into sessions(uid,token,kind,expires) values($1,$2,$3,now()+interval '30 minutes')",
         a.id,
@@ -156,7 +156,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         (env.SITE_URL || "http://" + req.headers.host) + "/#" + kind + "/" + t;
       if (!env.RESEND_KEY && env.NODE_ENV !== "production") {
         console.info("Local mail:", link);
-        return kind === "verify" ? { link } : {};
+        return {};
       }
       check(env.RESEND_KEY && env.SITE_URL, "Email service unavailable");
       await q(

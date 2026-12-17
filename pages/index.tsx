@@ -1,4 +1,5 @@
 import { Mobile } from "../components/Mobile";
+import { browserProfile } from "../browser-profile.mjs";
 import { contact, checkoutDetails } from "../contact.mjs";
 import { useState as state, useEffect as effect } from "react";
 import Head from "next/head";
@@ -78,8 +79,7 @@ export default function Home({ initialCatalog }: any) {
     [bill, G] = state<any>(),
     [addr, Z] = state<any>({}),
     [nonce, J] = state(""),
-    [test, E] = state<any>(),
-    [link, K] = state("");
+    [test, E] = state<any>();
   let [page, arg] = route.split("/").slice(0, 2),
     user = me.user,
     products: any[] = db?.products || [],
@@ -98,7 +98,24 @@ export default function Home({ initialCatalog }: any) {
   }
   async function load() {
     setStartupError("");
-    const [, m] = await Promise.all([api("catalog").then(D), api("me")]);
+    const [catalog, m] = await Promise.all([
+      api("catalog").then((d) => {
+        D(d);
+        return d;
+      }),
+      api("me"),
+    ]);
+    if (catalog.preview && !m.user) {
+      const profile = JSON.parse(
+        sessionStorage.getItem("modo-browser-session") || "null",
+      );
+      if (profile)
+        Object.assign(m, {
+          user: { ...profile, review: true },
+          addresses: [],
+          orders: [],
+        });
+    } else sessionStorage.removeItem("modo-browser-session");
     if (m.user?.review) {
       const profile = JSON.parse(
         sessionStorage.getItem("modo-profile") || "null",
@@ -626,14 +643,26 @@ export default function Home({ initialCatalog }: any) {
     return other();
   }
   function other() {
-    if (["login", "register", "forgot", "reset", "verify"].includes(page))
+    if (["login", "register", "forgot", "reset"].includes(page))
       return (
         <form
           className="panel narrow"
           onSubmit={(e) => {
             let d = values(e);
             run(async () => {
-              let r = await api(page, { ...d, token: arg });
+              const local =
+                db.preview &&
+                (page === "register" ||
+                  (page === "login" &&
+                    String(d.email).trim().toLowerCase() !==
+                      "testcashfreelogin@gmail.com"));
+              const r = local
+                ? await browserProfile(page, d)
+                : await api(page, { ...d, token: arg });
+              if (!r)
+                throw Error(
+                  "Account not found in this browser. Create an account first.",
+                );
               if (page === "login") {
                 if (!r.review) {
                   await api("cart", { merge: true, items, wishlist: wish });
@@ -641,16 +670,14 @@ export default function Home({ initialCatalog }: any) {
                 }
                 await load();
                 go(count ? "bag" : "account");
-              } else if (r.link) {
-                K(r.link);
-                N("Open local verification link");
               } else {
                 N(
-                  ["forgot", "register"].includes(page)
-                    ? "Check your email"
-                    : "Success. Sign in now.",
+                  page === "register"
+                    ? "Account created. Sign in now."
+                    : page === "forgot"
+                      ? "Check your email"
+                      : "Success. Sign in now.",
                 );
-                K("");
                 go("login");
               }
             });
@@ -663,37 +690,46 @@ export default function Home({ initialCatalog }: any) {
                   login: "Sign in",
                   register: "Create account",
                   forgot: "Forgot password",
-                  verify: "Verify email",
                   reset: "Reset password",
                 } as any
               )[page]
             }
           </h2>
           {page === "register" && <Mobile />}
-          {page !== "verify" && (
-            <Fields
-              names={
-                page === "login"
-                  ? "email password"
-                  : page === "register"
-                    ? "name email password"
-                    : page === "forgot"
-                      ? "email"
-                      : "password"
-              }
-            />
+          {db.preview && ["register", "login"].includes(page) && (
+            <p className="text-sm text-slate-600">
+              New accounts are saved only in this browser. Clearing site data
+              removes them.
+            </p>
           )}
-          <Button>Continue</Button>
-          {link && (
-            <a className="link block" href={link}>
-              Verify locally
-            </a>
+          <Fields
+            names={
+              page === "login"
+                ? "email password"
+                : page === "register"
+                  ? "name email password"
+                  : page === "forgot"
+                    ? "email"
+                    : "password"
+            }
+          />
+          {page === "register" && (
+            <p className="mb-3 text-sm">
+              Use at least 10 characters for your password.
+            </p>
           )}
+          <Button disabled={busy}>
+            {page === "register"
+              ? "Create account"
+              : page === "login"
+                ? "Sign in"
+                : "Continue"}
+          </Button>
           <div className="row mt-6">
             <a href={page === "login" ? "#register" : "#login"}>
               {page === "login" ? "Create account" : "Sign in"}
             </a>
-            <a href="#forgot">Forgot password?</a>
+            {!db.preview && <a href="#forgot">Forgot password?</a>}
           </div>
         </form>
       );
@@ -913,6 +949,8 @@ export default function Home({ initialCatalog }: any) {
               onClick={() =>
                 run(async () => {
                   await api("logout");
+                  sessionStorage.removeItem("modo-browser-session");
+                  sessionStorage.removeItem("modo-profile");
                   Z({});
                   await load();
                   go("home");
