@@ -269,16 +269,23 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
         w,
         p,
       );
-  } else if (action === "profile") {
-    const details = contact(b);
-    check(details, "Select a country and enter a valid mobile number");
-    await q(
-      "update users set name=$2,data=$3 where id=$1",
-      uid,
-      b.name,
-      json(details),
-    );
-    if (password) {
+  } else if (action === "profile" || action === "password") {
+    if (action === "profile") {
+      check(typeof b.name === "string" && b.name.trim(), "Enter your name");
+      const details = contact(b);
+      check(details, "Select a country and enter a valid mobile number");
+      await q(
+        "update users set name=$2,data=$3 where id=$1",
+        uid,
+        b.name,
+        json(details),
+      );
+    }
+    if (password || action === "password") {
+      check(
+        typeof password === "string" && typeof b.current === "string",
+        "Enter both passwords",
+      );
       let [a] = await q("select password from users where id=$1", uid);
       check(
         password.length >= 10 &&
@@ -293,7 +300,27 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       await q("delete from sessions where uid=$1 and token<>$2", uid, cookie);
     }
   } else if (action === "address") {
-    if (id) await q("delete from addresses where id=$1 and uid=$2", id, uid);
+    if (b.address)
+      check(
+        ["house", "street", "city", "state", "pin", "country"].every(
+          (k) => typeof b.address[k] === "string" && b.address[k].trim(),
+        ),
+        "Complete the delivery address",
+      );
+    if (id && b.address)
+      check(
+        (
+          await q(
+            "update addresses set data=$3,updated=now() where id=$1 and uid=$2 returning id",
+            id,
+            uid,
+            json(b.address),
+          )
+        ).length,
+        "Address unavailable",
+      );
+    else if (id)
+      await q("delete from addresses where id=$1 and uid=$2", id, uid);
     else
       await q(
         "insert into addresses(uid,data) values($1,$2)",

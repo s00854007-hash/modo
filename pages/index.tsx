@@ -1,3 +1,4 @@
+import Account from "../components/Account";
 import { Mobile } from "../components/Mobile";
 import { browserProfile } from "../browser-profile.mjs";
 import { contact, checkoutDetails } from "../contact.mjs";
@@ -124,7 +125,7 @@ export default function Home({ initialCatalog }: any) {
       if (profile && profile.email === m.user.email) {
         m.user.name = profile.name;
         m.user.data = profile.data;
-        m.addresses = [{ data: profile.address }];
+        m.addresses = profile.address ? [{ data: profile.address }] : [];
       }
     } else sessionStorage.removeItem("modo-profile");
     Z({});
@@ -883,74 +884,6 @@ export default function Home({ initialCatalog }: any) {
     if (user) {
       const saved = me.addresses[0]?.data || {};
       const details = checkoutDetails(user, saved, addr);
-      if (user.review && ["account", "orders", "result"].includes(page))
-        return (
-          <div className="panel narrow">
-            <h2>My account</h2>
-            <form
-              className="mt-4"
-              onSubmit={(e) => {
-                const { name, phone, countryCode, ...address } = values(e);
-                const data = contact({ phone, countryCode });
-                if (!data)
-                  return N("Enter a valid mobile number for your country");
-                sessionStorage.setItem(
-                  "modo-profile",
-                  JSON.stringify({ name, email: user.email, data, address }),
-                );
-                M({
-                  ...me,
-                  user: { ...user, name, data },
-                  addresses: [{ data: address }],
-                });
-                Z({});
-                N("Profile saved for this tab");
-              }}
-            >
-              <h3>Contact details</h3>
-              <p>{user.email}</p>
-              <Fields names="name" data={user} />
-              <Mobile data={user.data} />
-              <h3>Default delivery address</h3>
-              <Fields
-                names="house street city state pin country"
-                data={saved}
-              />
-              <p className="mb-3 text-sm">
-                Saved in this tab until sign-out or tab close.
-              </p>
-              <Button>Save profile</Button>
-            </form>
-            <p className="my-5">
-              You can review delivery details and payment options. Card payments
-              are currently unavailable.
-            </p>
-            <div className="row mb-4">
-              <a className="link" href="#bag">
-                Shopping bag ({count})
-              </a>
-              <a className="link" href="#wishlist">
-                Wishlist ({wish.length})
-              </a>
-            </div>
-            <Button onClick={() => go("shop")}>Shop products</Button>
-            <button
-              className="ml-5"
-              onClick={() =>
-                run(async () => {
-                  await api("logout");
-                  sessionStorage.removeItem("modo-browser-session");
-                  sessionStorage.removeItem("modo-profile");
-                  Z({});
-                  await load();
-                  go("home");
-                })
-              }
-            >
-              Sign out
-            </button>
-          </div>
-        );
       if (page === "info" || page === "address")
         return (
           <form
@@ -988,133 +921,73 @@ export default function Home({ initialCatalog }: any) {
             <Button>Continue</Button>
           </form>
         );
-      if (["account", "result", "orders"].includes(page))
+      if (["account", "result", "orders"].includes(page)) {
+        const section =
+          page !== "account"
+            ? "orders"
+            : arg === "addresses" ||
+                arg === "orders" ||
+                (arg === "security" && !user.review)
+              ? arg
+              : "profile";
         return (
-          <>
-            <div className="row">
-              <h2>
-                {page === "result" ? "Payment result" : "Hello, " + user.name}
-              </h2>
-              <button
-                onClick={() =>
-                  run(async () => {
-                    await api("logout");
-                    await load();
-                    go("home");
-                  })
-                }
-              >
-                Sign out
-              </button>
-            </div>
-            <div className="split">
-              <div>
-                <h3>
-                  {me.orders.length} orders · <a href="#wishlist">Wishlist</a>
-                </h3>
-                {me.orders
-                  .filter((o: any) => page !== "result" || o.id === +arg)
-                  .map((o: any) => (
-                    <Receipt o={o} key={o.id}>
-                      {o.status === "Pending Payment" && (
-                        <Button
-                          onClick={() =>
-                            run(async () =>
-                              pay(await api("resume", { id: o.id })),
-                            )
-                          }
-                        >
-                          Retry payment
-                        </Button>
-                      )}
-                      {o.status === "Pending Payment" && (
-                        <button
-                          className="ml-3"
-                          onClick={() => {
-                            if (confirm("Cancel this unpaid order?"))
-                              run(async () => {
-                                await api("cancel", { id: o.id });
-                                await load();
-                              });
-                          }}
-                        >
-                          Cancel order
-                        </button>
-                      )}
-                      {o.status === "Delivered" && !o.request && (
-                        <Button
-                          onClick={() => {
-                            let reason = prompt("Reason for return");
-                            if (reason)
-                              run(async () => {
-                                await api("return", { id: o.id, reason });
-                                await load();
-                              });
-                          }}
-                        >
-                          Request return
-                        </Button>
-                      )}
-                    </Receipt>
-                  ))}
-              </div>
-              <div>
-                <form
-                  className="panel"
-                  onSubmit={(e) => {
-                    let d = values(e);
-                    run(async () => {
-                      await api("profile", d);
-                      await load();
-                      N("Saved");
-                    });
-                  }}
-                >
-                  <h3>Profile · {user.email}</h3>
-                  <Fields names="name" data={user} />
-                  <Mobile data={user.data} />
-                  <p>Change password (optional)</p>
-                  <Fields optional names="current password" />
-                  <Button>Save profile</Button>
-                </form>
-                <form
-                  className="panel mt-6"
-                  onSubmit={(e) => {
-                    let address = values(e);
-                    run(async () => {
-                      await api("address", { address });
-                      await load();
-                    });
-                  }}
-                >
-                  <h3>Saved addresses</h3>
-                  {me.addresses.map((a: any, i: number) => (
-                    <div key={i}>
-                      {!i && "Default · "}
-                      {Object.values(a.data).join(", ")}{" "}
-                      <button
-                        type="button"
-                        onClick={() =>
+          <Account
+            key={section}
+            section={section}
+            me={me}
+            run={run}
+            load={load}
+            notify={N}
+            busy={busy}
+            wishCount={wish.length}
+          >
+            {page === "result" && <h3>Payment result</h3>}
+            {me.orders
+              .filter((o: any) => page !== "result" || o.id === +arg)
+              .map((o: any) => (
+                <Receipt o={o} key={o.id}>
+                  {o.status === "Pending Payment" && (
+                    <Button
+                      onClick={() =>
+                        run(async () => pay(await api("resume", { id: o.id })))
+                      }
+                    >
+                      Retry payment
+                    </Button>
+                  )}
+                  {o.status === "Pending Payment" && (
+                    <button
+                      className="ml-3"
+                      onClick={() => {
+                        if (confirm("Cancel this unpaid order?"))
                           run(async () => {
-                            await api("address", { id: a.id });
+                            await api("cancel", { id: o.id });
                             await load();
-                          })
-                        }
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                  <Fields
-                    names="house street city state pin country"
-                    data={{ country: user.data.country || "India" }}
-                  />
-                  <Button>Save as default</Button>
-                </form>
-              </div>
-            </div>
-          </>
+                          });
+                      }}
+                    >
+                      Cancel order
+                    </button>
+                  )}
+                  {o.status === "Delivered" && !o.request && (
+                    <Button
+                      onClick={() => {
+                        let reason = prompt("Reason for return");
+                        if (reason)
+                          run(async () => {
+                            await api("return", { id: o.id, reason });
+                            await load();
+                          });
+                      }}
+                    >
+                      Request return
+                    </Button>
+                  )}
+                </Receipt>
+              ))}
+          </Account>
         );
+      }
     }
     return (
       <div className="narrow">

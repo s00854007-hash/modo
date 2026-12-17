@@ -77,6 +77,44 @@ test("full shopping flow", async (t) => {
     "+12025550123",
   );
   assert.ok((await request("login", { ...login, staff: true })).error);
+  const address = {
+    house: "15",
+    street: "Main",
+    city: "Boston",
+    state: "MA",
+    pin: "02108",
+    country: "United States",
+  };
+  assert.deepEqual(await request("address", { address }), {});
+  const saved = (await request("me")).addresses[0];
+  assert.deepEqual(
+    await request("address", {
+      id: saved.id,
+      address: { ...address, house: "16" },
+    }),
+    {},
+  );
+  assert.equal((await request("me")).addresses[0].data.house, "16");
+  assert.ok((await request("address", { id: saved.id + 1, address })).error);
+  assert.deepEqual(await request("address", { id: saved.id }), {});
+  assert.equal((await request("me")).addresses.length, 0);
+  assert.deepEqual(
+    await request("profile", {
+      name: "Alex",
+      phone: "2025550123",
+      countryCode: "US",
+    }),
+    {},
+  );
+  assert.equal((await request("me")).user.name, "Alex");
+  assert.ok(
+    (
+      await request("password", {
+        current: "incorrect",
+        password: "another password",
+      })
+    ).error,
+  );
   await db.exec("insert into user_roles(uid,role) values(1,1)");
   assert.ok((await request("login", { ...login, staff: true })).error);
   await db.exec("update users set verified=true where id=1");

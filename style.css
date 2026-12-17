@@ -701,3 +701,222 @@ th {
     background-position: right center;
   }
 }
+.account-page {
+  max-width: 1120px;
+  margin: 0 auto 72px;
+  color: #101a33;
+}
+.account-crumb,
+.identity,
+.account-links a,
+.account-links button,
+.account-buttons,
+.address-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-crumb {
+  font-size: 14px;
+  margin: 26px 0;
+  color: #596580;
+}
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 28%) minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+.account-panel {
+  background: white;
+  border: 1px solid #e0e6f0;
+  box-shadow: 0 4px 18px #182e5707;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.identity {
+  padding: 27px 20px;
+  background: linear-gradient(115deg, #eff5ff, #f7faff);
+  border-bottom: 1px solid #e4ebf6;
+}
+.identity strong {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.identity p {
+  font-size: 13px;
+  color: #516281;
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.initials {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  background: #225be8;
+  color: white;
+  font-weight: 700;
+  font-size: 18px;
+}
+.account-links {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+}
+.account-links a,
+.account-links button {
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #42506a;
+}
+.account-links small {
+  margin-left: auto;
+  font-size: 13px;
+  color: inherit;
+}
+.account-links a:hover,
+.account-links button:hover {
+  background: #f5f7fc;
+}
+.account-links a[aria-current] {
+  color: #1851d4;
+  background: #eaf1ff;
+  font-weight: 600;
+}
+.account-links button {
+  border-top: 1px solid #edf0f6;
+  margin-top: 10px;
+  color: #a73340;
+}
+.account-content {
+  padding: clamp(18px, 3vw, 36px);
+}
+.account-content h2 {
+  font-size: clamp(23px, 2vw, 29px);
+  line-height: 1.25;
+  margin-bottom: 7px;
+}
+.account-content h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.account-content p {
+  font-size: 14px;
+  color: #5d6a81;
+  line-height: 1.65;
+}
+.account-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 22px;
+  margin: 28px 0;
+}
+.account-content label {
+  min-width: 0;
+  font-weight: 600;
+  text-transform: none;
+  color: #253552;
+  font-size: 14px;
+}
+.account-content label input,
+.account-content label select {
+  height: 46px;
+  border-radius: 10px;
+  font-weight: 400;
+  margin: 8px 0 0;
+  border-color: #d5ddea;
+  color: #15223d;
+}
+.account-content label input:read-only {
+  background: #f5f7fb;
+  color: #66738b;
+}
+.account-content input:focus,
+.account-content select:focus {
+  outline: 3px solid #e3ecff;
+  border-color: #2861eb;
+}
+.account-buttons {
+  border-top: 1px solid #e8edf5;
+  padding-top: 22px;
+  justify-content: flex-end;
+  gap: 20px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.address-row {
+  margin-top: 18px;
+  border-radius: 14px;
+  background: #f6f8fc;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.default-tag {
+  display: inline-block;
+  margin-top: 6px;
+  color: #164eca;
+  background: #e2ebff;
+  font-weight: 600;
+  border-radius: 12px;
+  font-size: 12px;
+  padding: 3px 10px;
+}
+@media (max-width: 940px) {
+  .account-layout {
+    display: block;
+  }
+  .account-layout aside {
+    margin-bottom: 18px;
+  }
+  .identity {
+    padding: 15px 18px;
+  }
+  .account-links {
+    display: flex;
+    overflow-x: auto;
+    white-space: nowrap;
+    padding: 8px;
+  }
+  .account-links a,
+  .account-links button {
+    padding: 11px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .account-links button {
+    border: 0;
+    margin: 0;
+  }
+  .account-links small {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .account-fields {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 16px 0 22px;
+  }
+  .account-content h3 {
+    font-size: 17px;
+  }
+  .account-buttons {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .account-buttons .inline-flex {
+    padding: 11px 16px;
+  }
+  .account-crumb {
+    margin: 15px 0;
+  }
+  .address-row {
+    padding: 12px;
+    gap: 9px;
+  }
+}
