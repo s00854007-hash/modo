@@ -14,7 +14,7 @@ Open http://127.0.0.1:3010 and http://127.0.0.1:3010/admin. Without DATABASE_URL
 
 ### Staff access
 
-There is no default staff password. Before seeding, copy .env.example to .env.local, set SITE_URL to the exact browser origin without a trailing slash, ADMIN_EMAIL to a new address and ADMIN_PASSWORD to a unique random password of at least 12 characters. Rerun npm run seed to bootstrap this user even on an initialized database. Existing users are never promoted or overwritten by the seed. Remove ADMIN_PASSWORD after seeding. Use /admin to sign in. Additional staff need a verified user account. Assign its numeric ID and a role under Staff. Role definitions are seeded in the database. The interface shows permission mappings read-only.
+There is no default staff password. Before seeding, copy .env.example to .env.local, set SITE_URL to the exact browser origin without a trailing slash, ADMIN_EMAIL to a new address and ADMIN_PASSWORD to a unique random password of at least 12 characters. Rerun npm run seed to bootstrap this user even on an initialized database. Existing users are never promoted or overwritten by the seed. Remove ADMIN_PASSWORD after seeding. Use /admin to sign in. Admin access is managed through database role assignments.
 
 ### Customer trial
 
@@ -24,7 +24,7 @@ Register with a password of 10 or more characters. In development without Resend
 
 - Products require a category, brand, unique SKU, positive price, original price, GST, variant names and image URLs. Variants and images use comma-separated values. Variant edits append new values. Adjust existing stock under Inventory with signed quantities. Deactivate records referenced by transactions instead of deleting them.
 - Open Orders to progress one stage at a time, attach courier details, approve a requested return with Returned, or cancel before shipment. For a refund, enter a whole-dollar amount and save separately. Cancellation and refund are independent. Check Refunds and the gateway before retrying uncertain requests. Resolve Refund required payments from late captures manually.
-- Reports use UTC order creation dates. Net revenue subtracts processed refunds, product and category values are gross before discount and returns. GST exports are original sale summaries. Use CSV or Excel for all filtered records and browser print for the visible report or individual receipt. Receipts are not certified tax invoices.
+- Reports use UTC order creation dates. Net revenue subtracts processed refunds. GST exports are original sale summaries. Use CSV or Excel for all filtered records and browser print for the visible report or individual receipt. Receipts are not certified tax invoices.
 - The API accepts same-origin JSON POST requests to /api/<action>. Examples include catalog, me, register, verify, login, cart, quote, place, resume, pay, cancel, dashboard, save and delete. Staff requests include staff=true in JSON and require a separate session. The webhook accepts signed raw JSON. See pages/api/[action].ts, commerce.mjs and admin.mjs.
 
 ## Hosted configuration

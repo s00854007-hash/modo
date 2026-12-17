@@ -18,11 +18,7 @@ export async function admin(q, user, b) {
       customers: "select id,email,name,active,verified,created,data from users",
       reviews: "select * from product_reviews",
       settings: "select * from website_banners",
-      staff: "select * from user_roles",
-      roles: "select * from roles",
-      permissions: "select * from permissions",
       audit: "select * from audit_logs",
-      newsletter: "select * from newsletter",
     })) {
       if (
         can(name) ||
@@ -41,7 +37,7 @@ export async function admin(q, user, b) {
     json({ id, action, fields: d }),
   );
   if (action === "delete") {
-    check(["products", "categories", "brands", "reviews", "staff"].includes(k));
+    check(["products", "categories", "brands", "reviews"].includes(k));
     if (k === "products") {
       await q("delete from product_images where product=$1", id);
       await q(
@@ -52,11 +48,7 @@ export async function admin(q, user, b) {
     }
     await q(
       "delete from " +
-        (k === "staff"
-          ? "user_roles"
-          : k === "reviews"
-            ? "product_reviews"
-            : k) +
+        (k === "reviews" ? "product_reviews" : k) +
         " where id=$1",
       id,
     );
@@ -187,7 +179,7 @@ export async function admin(q, user, b) {
     if (k === "customers")
       check(
         !(await q("select id from user_roles where uid=$1", id)).length,
-        "Remove staff role first",
+        "Admin accounts cannot be disabled here",
       );
     await q(
       "update " +
@@ -195,12 +187,6 @@ export async function admin(q, user, b) {
         " set active=$2 where id=$1",
       id,
       !!d.active,
-    );
-  } else if (k === "staff") {
-    await q(
-      "insert into user_roles(uid,role) values($1,$2) on conflict(uid) do update set role=$2",
-      d.uid,
-      d.role,
     );
   } else if (k === "settings") {
     await q("update website_banners set data=$2 where id=$1", id, json(d));

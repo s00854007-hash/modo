@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { api, Button, Receipt, Fields, values, money } from "../components/ui";
-import { Bell, Download } from "lucide-react";
 const forms: any = {
   products:
     "name sku barcode description category brand cost price original gst min variants stock attributes images seo featured active",
@@ -10,17 +9,19 @@ const forms: any = {
   customers: "active",
   reviews: "active",
   orders: "status courier tracking amount",
-  staff: "uid role",
   settings:
     "title subtitle image contact social about terms privacy returns shipping",
 };
-const create = ["products", "categories", "brands", "staff"];
+const create = ["products", "categories", "brands"];
 const labels: any = {
   stock: "Opening stock per new variant",
   variants: "Variants · comma separated, additions only",
   images: "Image URLs · comma separated",
   min: "Minimum",
-  price:"Selling price (USD)", original:"Original price (USD)", cost:"Cost (USD)", amount: "Refund USD · leave empty to change status",
+  price: "Selling price (USD)",
+  original: "Original price (USD)",
+  cost: "Cost (USD)",
+  amount: "Refund USD · leave empty to change status",
   qty: "Adjustment (+ or −)",
   per: "Uses per customer",
   limit: "Total uses",
@@ -88,7 +89,7 @@ export default function Admin() {
           });
         }}
       >
-        <h2>modo / Staff sign in</h2>
+        <h2>modo / Admin sign in</h2>
         <Fields names="email password" />
         <Button>Sign in</Button>
         {toast}
@@ -103,9 +104,7 @@ export default function Admin() {
     sales = orders.filter((o) => o.pid),
     inventory = data.inventory || [],
     low = inventory.filter((x: any) => x.stock <= +(x.minimum || 0));
-  let performance: any = {},
-    cats: any = {},
-    time: any = {};
+  let time: any = {};
   for (let o of orders) {
     let date = new Date(o.created),
       day = o.created.slice(0, 10);
@@ -117,24 +116,6 @@ export default function Admin() {
     time[k] ??= { date: k, revenue: 0, orders: 0 };
     time[k].orders++;
     time[k].revenue += paid(o);
-    if (o.pid)
-      for (let l of o.data.lines) {
-        let p = (performance[l.variant] ??= {
-          name: l.name,
-          size: l.size,
-          units: 0,
-          gross: 0,
-        });
-        p.units += l.qty;
-        p.gross += l.qty * l.price;
-        let c = (cats[l.category] ??= {
-          category:
-            data.categories?.find((r: any) => r.id === l.category)?.name ||
-            l.category,
-          gross: 0,
-        });
-        c.gross += l.price * l.qty;
-      }
   }
   let stats: any = {};
   if (data.orders)
@@ -154,7 +135,6 @@ export default function Admin() {
   if (data.inventory) stats["Low stock"] = low.length;
   let tables: any = { ...data };
   delete tables.rights;
-  if (data.inventory) tables.alerts = low;
   if (data.orders)
     Object.assign(tables, {
       orders,
@@ -173,8 +153,6 @@ export default function Admin() {
       returns: orders.filter((o) => o.request),
       shipping: orders.filter((o) => o.shipment),
       reports: Object.values(time),
-      performance: Object.values(performance),
-      categories_sales: Object.values(cats),
       GST: sales.map((o) => ({
         id: o.id,
         date: o.created,
@@ -295,22 +273,6 @@ export default function Admin() {
         <div className="row">
           <h2 className="capitalize">{section}</h2>
           <button
-            className="flex"
-            onClick={() =>
-              select(
-                data.inventory
-                  ? "alerts"
-                  : data.orders
-                    ? "returns"
-                    : "dashboard",
-              )
-            }
-          >
-            <Bell />
-            {low.length +
-              orders.filter((o) => o.request === "Requested").length}
-          </button>
-          <button
             onClick={() =>
               run(async () => {
                 await call("logout");
@@ -366,22 +328,6 @@ export default function Admin() {
                   "orders",
                   "date",
                   "reports",
-                )}
-                {chart(
-                  "Top products",
-                  Object.values(performance).sort(
-                    (a: any, b: any) => b.units - a.units,
-                  ),
-                  "units",
-                  "name",
-                  "performance",
-                )}
-                {chart(
-                  "Category sales (USD)",
-                  Object.values(cats),
-                  "gross",
-                  "category",
-                  "categories_sales",
                 )}
               </>
             )}
@@ -490,7 +436,6 @@ export default function Admin() {
                         category: data.categories,
                         brand: data.brands,
                         parent: data.categories,
-                        role: data.roles,
                         status: [
                           "Confirmed",
                           "Processing",
