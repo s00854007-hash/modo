@@ -368,3 +368,21 @@ test("preview browser registration and password login", async (t) => {
     "Alex",
   );
 });
+
+test("Cashfree failures keep customer and secret data out of diagnostics", async (t) => {
+  const { gateway } = await import("./commerce.mjs");
+  const log = t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(
+      { code: "order_currency_invalid", message: "USD disabled private-value" },
+      { status: 400 },
+    ),
+  );
+  await assert.rejects(gateway("orders", {}), /USD order/);
+  assert.deepEqual(log.mock.calls[0].arguments, [
+    "Cashfree request rejected",
+    400,
+    "currency",
+    "order_currency_invalid",
+  ]);
+});

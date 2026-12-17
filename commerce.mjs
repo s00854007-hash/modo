@@ -41,8 +41,8 @@ export async function gateway(path, body, key) {
   const r = await fetch(url + path, {
     method: body ? "POST" : "GET",
     headers: {
-      "x-client-id": env.CASHFREE_APP_ID,
-      "x-client-secret": env.CASHFREE_SECRET_KEY,
+      "x-client-id": env.CASHFREE_APP_ID.trim(),
+      "x-client-secret": env.CASHFREE_SECRET_KEY.trim(),
       "x-api-version": "2025-01-01",
       "Content-Type": "application/json",
       ...(key ? { "x-idempotency-key": key } : {}),
@@ -50,7 +50,42 @@ export async function gateway(path, body, key) {
     body: json(body),
     signal: AbortSignal.timeout(12000),
   });
-  check(r.ok, "Cashfree unavailable. Check your order before retrying.");
+  if (!r.ok) {
+    const error = await r.json().catch(() => null);
+    const reason = [error?.code, error?.message].join(" ");
+    const category =
+      r.status === 401 || /authentication|invalid.client/i.test(reason)
+        ? "authentication"
+        : /currency|international|USD/i.test(reason)
+          ? "currency"
+          : /customer_phone|customer.phone/i.test(reason)
+            ? "phone"
+            : r.status === 403
+              ? "access"
+              : "gateway";
+    const code = /^[a-z_]{2,64}$/.test(error?.code || "")
+      ? error.code
+      : "unknown";
+    console.error("Cashfree request rejected", r.status, category, code);
+    if (path === "orders" && r.status >= 400 && r.status < 500) {
+      if (category === "currency")
+        check(
+          false,
+          "Cashfree could not accept this USD order. Please contact the store.",
+        );
+      if (category === "phone")
+        check(
+          false,
+          "Check your mobile number and country code before paying.",
+        );
+      if (category === "authentication" || category === "access")
+        check(
+          false,
+          "Card payments are unavailable. Please contact the store.",
+        );
+    }
+    check(false, "Cashfree unavailable. Check your order before retrying.");
+  }
   return r.json();
 }
 export function cardPayment(p) {
