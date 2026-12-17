@@ -62,6 +62,20 @@ export async function getStaticProps() {
     },
   };
 }
+function ModoLogo() {
+  return (
+    <>
+      <svg aria-hidden="true" width="41" height="35" viewBox="0 0 44 34">
+        <path
+          d="M1 30L12 4H21L23 19L31 4H40L43 30H33L32 17L25 30H16L15 17L10 30Z"
+          fill="#225be8"
+        />
+      </svg>
+      modo
+    </>
+  );
+}
+
 export default function Home({ initialCatalog }: any) {
   const registrationDialog = useRef<HTMLDialogElement>(null);
   let [route, R] = state("home"),
@@ -1036,14 +1050,21 @@ export default function Home({ initialCatalog }: any) {
   }
   if (!db)
     return (
-      <div className="p-12">
-        {startupError || "Loading Modo…"}
-        {startupError && (
-          <button className="link ml-3" onClick={() => location.reload()}>
-            Retry
-          </button>
+      <main className="store-loader">
+        <div className="logo"><ModoLogo /></div>
+        {startupError ? (
+          <div role="alert">
+            {startupError}
+            <button className="link ml-3" onClick={() => location.reload()}>
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div className="loading-track" role="status">
+            <span className="sr-only">Loading Modo…</span>
+          </div>
         )}
-      </div>
+      </main>
     );
   return (
     <>
@@ -1082,13 +1103,7 @@ export default function Home({ initialCatalog }: any) {
             <Menu />
           </button>
           <a className="logo" href="#home">
-            <svg width="41" height="35" viewBox="0 0 44 34">
-              <path
-                d="M1 30L12 4H21L23 19L31 4H40L43 30H33L32 17L25 30H16L15 17L10 30Z"
-                fill="#225be8"
-              />
-            </svg>
-            modo
+            <ModoLogo />
           </a>
           <form
             className="search"

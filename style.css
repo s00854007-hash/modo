@@ -69,6 +69,44 @@ nav .wrap {
   letter-spacing: -2.5px;
   gap: 5px;
 }
+.store-loader {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.store-loader .logo {
+  margin: 0;
+}
+.loading-track {
+  width: 128px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e1ebff;
+}
+.loading-track::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: #225be8;
+  transform: translateX(75%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-track::after {
+    animation: modo-loading 1s ease-in-out infinite alternate;
+  }
+  @keyframes modo-loading {
+    from { transform: translateX(0); }
+    to { transform: translateX(150%); }
+  }
+}
 .search {
   position: relative;
   border-radius: 30px;
