@@ -1,3 +1,5 @@
+import { AdminBrand, AdminNav, Overview } from "../components/AdminOverview";
+import { LogOut, Printer, Plus, SlidersHorizontal } from "lucide-react";
 import { useState, useEffect } from "react";
 import { api, Button, Receipt, Fields, values, money } from "../components/ui";
 import { ImageOff } from "lucide-react";
@@ -98,6 +100,14 @@ export default function Admin() {
     D(await call("dashboard"));
   }
   useEffect(() => {
+    if (!edit) return;
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") E(null);
+    }
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [!!edit]);
+  useEffect(() => {
     refresh().catch(() => D(false));
   }, []);
   useEffect(() => {
@@ -112,23 +122,32 @@ export default function Admin() {
   let toast = (notice || busy) && (
     <div className="toast">{busy ? "Working…" : notice}</div>
   );
+  if (data === undefined)
+    return (
+      <div className="adminLogin">
+        <AdminBrand />
+      </div>
+    );
   if (!data)
     return (
-      <form
-        className="panel narrow"
-        onSubmit={(e) => {
-          let v = values(e);
-          run(async () => {
-            await call("login", v);
-            await refresh();
-          });
-        }}
-      >
-        <h2>modo / Admin sign in</h2>
-        <Fields names="email password" />
-        <Button>Sign in</Button>
-        {toast}
-      </form>
+      <div className="adminLogin">
+        <form
+          className="panel narrow"
+          onSubmit={(e) => {
+            let v = values(e);
+            run(async () => {
+              await call("login", v);
+              await refresh();
+            });
+          }}
+        >
+          <AdminBrand />
+          <h2>Admin sign in</h2>
+          <Fields names="email password" />
+          <Button>Sign in</Button>
+          {toast}
+        </form>
+      </div>
     );
   let rights = data.rights,
     can = (k: string) => rights.includes("all") || rights.includes(k);
@@ -195,21 +214,44 @@ export default function Admin() {
   if (data.customers)
     tables.customers = data.customers.map((u: any) => ({
       ...u,
-      spend: data.orders
+      spend: (data.orders || [])
         .filter((o: any) => o.uid === u.id)
         .reduce((a: number, o: any) => a + paid(o), 0),
     }));
   let rows = (tables[section] || []).filter(
     (r: any) =>
       (!r.created || filter(r)) &&
-      JSON.stringify(r).toLowerCase().includes(term.toLowerCase()),
+      (section === "orders" &&
+      ["Delivered", "Cancelled", "Pending Payment"].includes(term)
+        ? r.status === term
+        : JSON.stringify(r).toLowerCase().includes(term.toLowerCase())),
   );
   let keys = Object.keys(rows[0] || {}),
     fmt = (v: any) =>
       typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
-  function select(k: string) {
+  const columns: Record<string, string[]> = {
+    orders: ["id", "created", "email", "total", "payment", "status"],
+    customers: ["name", "email", "spend", "active"],
+    payments: ["id", "email", "total", "payment", "method", "created"],
+    refunds: ["oid", "amount", "status", "created"],
+    returns: ["id", "email", "request", "status"],
+    shipping: ["id", "email", "status", "created"],
+    audit: ["id", "name", "uid", "created"],
+  };
+  const shown =
+    columns[section] || keys.filter((x) => !["updated", "data"].includes(x));
+  function display(key: string, v: any) {
+    if (v == null) return "—";
+    if (["revenue", "total", "gst", "amount", "spend"].includes(key))
+      return money(Number(v));
+    if (key === "created") return new Date(v).toLocaleDateString();
+    if (typeof v === "boolean") return v ? "Yes" : "No";
+    return fmt(v);
+  }
+  function select(k: string, search = "") {
+    window.scrollTo(0, 0);
     S(k);
-    T("");
+    T(search);
     P(0);
     E(null);
   }
@@ -281,7 +323,7 @@ export default function Admin() {
                 style={{ width: (x[field] / max) * 100 + "%" }}
               />
             </span>
-            {x[field]}
+            {field === "revenue" ? money(x[field]) : x[field]}
           </button>
         ))}
       </section>
@@ -289,20 +331,9 @@ export default function Admin() {
   }
   return (
     <div className="admin">
-      <aside>
-        <h3>modo / Admin</h3>
-        {["dashboard", ...Object.keys(tables)].map((x) => (
-          <button
-            className={x === section ? "selected" : ""}
-            key={x}
-            onClick={() => select(x)}
-          >
-            {x.replace("_", " ")}
-          </button>
-        ))}
-      </aside>
+      <AdminNav tables={tables} section={section} select={select} />
       <main>
-        <div className="row">
+        <div className="row adminTop">
           <h2 className="capitalize">{section}</h2>
           <button
             onClick={() =>
@@ -313,62 +344,91 @@ export default function Admin() {
               })
             }
           >
+            <LogOut size={16} />
             Sign out
           </button>
         </div>
-        <div className="filters">
-          {[A, Z].map((f, i) => (
-            <input
-              key={i}
-              type="date"
-              value={i ? end : start}
-              onChange={(e) => {
-                f(e.target.value);
-                P(0);
-              }}
-            />
-          ))}
-          <select value={period} onChange={(e) => H(e.target.value)}>
-            {["Daily", "Weekly", "Monthly", "Yearly"].map((x) => (
-              <option key={x}>{x}</option>
+        <details className="datePanel" key={section}>
+          <summary>
+            <SlidersHorizontal size={16} />{" "}
+            {start || end ? "Date filter active" : "Date & report options"}
+          </summary>
+          <div className="filters">
+            {[A, Z].map((f, i) => (
+              <input
+                key={i}
+                aria-label={i ? "End date" : "Start date"}
+                type="date"
+                value={i ? end : start}
+                onChange={(e) => {
+                  f(e.target.value);
+                  P(0);
+                }}
+              />
             ))}
-          </select>
-          <button onClick={() => window.print()}>Print PDF</button>
-        </div>
+            <select
+              aria-label="Report interval"
+              value={period}
+              onChange={(e) => H(e.target.value)}
+            >
+              {["Daily", "Weekly", "Monthly", "Yearly"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <button onClick={() => window.print()}>
+              <Printer size={16} />
+              Print PDF
+            </button>
+            {(start || end) && (
+              <button
+                onClick={() => {
+                  A("");
+                  Z("");
+                  P(0);
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </details>
         {section === "dashboard" ? (
           <>
-            <div className="grid sm:grid-cols-3 gap-4">
-              {Object.entries(stats).map(([name, v]) => (
-                <div className="panel" key={name}>
-                  {name}
-                  <h2>{String(v)}</h2>
-                </div>
-              ))}
-            </div>
-            {data.orders && (
-              <>
-                {chart(
-                  period + " revenue (USD)",
-                  Object.values(time),
-                  "revenue",
-                  "date",
-                  "reports",
-                )}
-                {chart(
-                  "Order trends",
-                  Object.values(time),
-                  "orders",
-                  "date",
-                  "reports",
-                )}
-              </>
-            )}
+            <Overview
+              stats={stats}
+              select={select}
+              orders={data.orders ? orders : null}
+              open={(o: any) => {
+                select("orders");
+                E({ ...o.data, ...o, ...o.shipment });
+              }}
+              charts={
+                <>
+                  {chart(
+                    period + " revenue (USD)",
+                    Object.values(time),
+                    "revenue",
+                    "date",
+                    "reports",
+                  )}
+                  {chart(
+                    "Order trends",
+                    Object.values(time),
+                    "orders",
+                    "date",
+                    "reports",
+                  )}
+                </>
+              }
+            />
           </>
         ) : (
           <>
-            <div className="filters">
+            <div className="filters recordTools">
               <input
-                placeholder="Search records"
+                type="search"
+                aria-label="Search records"
+                placeholder={"Search " + section}
                 value={term}
                 onChange={(e) => {
                   T(e.target.value);
@@ -383,11 +443,12 @@ export default function Admin() {
                     E({ active: true, gst: 0, variants: "Standard" })
                   }
                 >
+                  <Plus size={17} />
                   Add new
                 </Button>
               )}
             </div>
-            <div className="panel overflow-auto">
+            <div className="panel overflow-auto records">
               <table>
                 <thead>
                   <tr>
@@ -402,7 +463,7 @@ export default function Admin() {
                     ) : (
                       <>
                         <th></th>
-                        {keys.map((x) => (
+                        {shown.map((x) => (
                           <th key={x}>{x}</th>
                         ))}
                       </>
@@ -414,7 +475,7 @@ export default function Admin() {
                     .slice(page * 12, page * 12 + 12)
                     .map((r: any, i: number) =>
                       section === "products" ? (
-                        <tr key={r.id}>
+                        <tr key={r.id} className="productRecord">
                           <td>
                             <button
                               className="flex items-center gap-3 text-left whitespace-normal"
@@ -433,13 +494,13 @@ export default function Admin() {
                               </span>
                             </button>
                           </td>
-                          <td>
+                          <td data-label="Category">
                             {data.categories?.find(
                               (c: any) => c.id === r.category,
                             )?.name || r.category}
                           </td>
-                          <td>{money(r.price)}</td>
-                          <td>
+                          <td data-label="Price">{money(r.price)}</td>
+                          <td data-label="Status">
                             <span
                               className={
                                 r.active ? "text-green-700" : "text-gray-500"
@@ -469,8 +530,10 @@ export default function Admin() {
                               Open
                             </button>
                           </td>
-                          {keys.map((x) => (
-                            <td key={x}>{fmt(r[x])}</td>
+                          {shown.map((x) => (
+                            <td data-label={x} key={x}>
+                              {display(x, r[x])}
+                            </td>
                           ))}
                         </tr>
                       ),
@@ -482,7 +545,7 @@ export default function Admin() {
                 <button disabled={!page} onClick={() => P(page - 1)}>
                   Previous
                 </button>
-                {rows.length} records
+                {rows.length} {rows.length === 1 ? "record" : "records"}
                 <button
                   disabled={(page + 1) * 12 >= rows.length}
                   onClick={() => P(page + 1)}
@@ -495,12 +558,24 @@ export default function Admin() {
         )}
         {edit && (
           <div className="overlay">
-            <div className="modal">
-              <button className="float-right" onClick={() => E(null)}>
+            <div
+              className="modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label={section}
+            >
+              <button autoFocus className="float-right" onClick={() => E(null)}>
                 Close ×
               </button>
               <h3>
-                {section} #{edit.id}
+                {edit.id
+                  ? section + " #" + edit.id
+                  : create.includes(section)
+                    ? "New " +
+                      (section === "categories"
+                        ? "category"
+                        : section.slice(0, -1))
+                    : section}
               </h3>
               {k === "orders" ? (
                 <Receipt o={edit} />
@@ -515,13 +590,20 @@ export default function Admin() {
                     />
                   ))}
                 </div>
-              ) : (
-                <pre className="whitespace-pre-wrap break-words text-xs">
-                  {JSON.stringify(edit, null, 2)}
-                </pre>
-              )}
+              ) : edit.id || !create.includes(section) ? (
+                <dl className="recordDetails">
+                  {Object.entries(edit)
+                    .filter(([key]) => key !== "data")
+                    .map(([key, value]) => (
+                      <div key={key}>
+                        <dt>{key.replaceAll("_", " ")}</dt>
+                        <dd>{display(key, value)}</dd>
+                      </div>
+                    ))}
+                </dl>
+              ) : null}
               {k === "customers" &&
-                data.orders
+                (data.orders || [])
                   .filter((o: any) => o.uid === edit.id)
                   .map((o: any) => <Receipt key={o.id} o={o} />)}
               {can(k) && forms[k] && (

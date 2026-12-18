@@ -500,29 +500,6 @@ label select {
 .filters input {
   width: 110px;
 }
-.admin {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  min-height: 100vh;
-  background: #f5f7fb;
-}
-.admin aside {
-  background: #101a33;
-  color: white;
-  padding: 24px;
-}
-.admin aside button {
-  display: block;
-  padding: 8px;
-  text-transform: capitalize;
-}
-.admin aside .selected {
-  color: #94bdff;
-  font-weight: bold;
-}
-.admin main {
-  padding: 4%;
-}
 table {
   width: 100%;
   text-align: left;
@@ -694,12 +671,7 @@ th {
   .split > div {
     margin-bottom: 20px;
   }
-  .admin aside {
-    display: flex;
-    overflow: auto;
-    white-space: nowrap;
-    padding: 10px;
-  }
+
   .panel {
     padding: 15px;
   }

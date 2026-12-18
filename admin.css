@@ -1,0 +1,611 @@
+.admin,
+.adminLogin {
+  --nav: #101c36;
+  --accent: #255ae5;
+  --line: #e0e7f1;
+  background: #f4f7fc;
+  color: #13203b;
+  min-height: 100dvh;
+  font-size: 14px;
+}
+.adminLogin {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #244990, var(--nav) 75%);
+  padding: 18px;
+}
+.adminLogin form {
+  width: min(100%, 410px);
+  padding: clamp(22px, 5vw, 38px);
+  margin: 0;
+}
+.adminLogin h2 {
+  font-size: 25px;
+  margin: 30px 0 18px;
+}
+.adminLogin form button {
+  width: 100%;
+  margin-top: 12px;
+}
+.adminBrand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  letter-spacing: -1.6px;
+  font-size: 29px;
+  font-weight: 800;
+  color: white;
+}
+.adminBrand span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-left: 7px;
+  border: 1px solid #8da5cf66;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.adminLogin form .adminBrand {
+  color: var(--nav);
+}
+.admin {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+.admin aside,
+.admin dialog,
+.mobileBrand {
+  background: var(--nav);
+  color: white;
+}
+.admin aside {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.adminNav {
+  padding: 20px 14px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.navBrand,
+.adminNav button,
+.adminNav a,
+.adminTop button,
+.admin .filters button,
+.latest .link,
+.datePanel summary,
+.salesTiles span,
+.orderStrip button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.navBrand {
+  padding: 0 10px;
+  justify-content: space-between;
+}
+.adminNav button,
+.adminNav a {
+  min-height: 42px;
+  color: #d3def2;
+  padding: 9px 13px;
+  width: 100%;
+  border-radius: 10px;
+  text-transform: capitalize;
+  font-weight: 500;
+  margin-top: 2px;
+}
+.adminNav button:hover,
+.adminNav a:hover {
+  background: #203255;
+}
+.adminNav button[aria-current] {
+  background: var(--accent);
+  color: white;
+}
+.adminNav small {
+  display: block;
+  color: #9caecc;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  font-size: 10px;
+  margin: 0 13px 8px;
+}
+.adminNav a {
+  margin-top: auto;
+}
+.admin .mobileMenu {
+  display: none;
+}
+.admin dialog {
+  width: min(295px, 89vw);
+  max-height: 100dvh;
+  height: 100dvh;
+  margin: 0;
+  overscroll-behavior: contain;
+}
+.admin dialog::backdrop {
+  background: #0c183a80;
+}
+body:has(.admin dialog[open]),
+body:has(.admin .overlay) {
+  overflow: hidden;
+}
+.admin main {
+  padding: 30px clamp(18px, 3vw, 52px);
+  max-width: 1550px;
+  width: 100%;
+  margin: 0 auto;
+  min-width: 0;
+}
+.adminTop h2 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.adminTop button,
+.datePanel summary {
+  color: #485975;
+  font-weight: 600;
+  min-height: 42px;
+}
+.admin .panel,
+.salesTiles button,
+.orderStrip {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 17px;
+  padding: 21px;
+  box-shadow: 0 3px 8px #152f5c04;
+  min-width: 0;
+}
+.admin h3 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  margin: 0;
+}
+.admin .filters {
+  margin: 0 0 18px;
+  gap: 9px;
+  flex-wrap: wrap;
+  display: flex;
+}
+.admin .filters input,
+.admin .filters select,
+.admin .filters button:not(.inline-flex) {
+  background: white;
+  border: 1px solid #d6dfef;
+  border-radius: 10px;
+  margin: 0;
+  min-height: 44px;
+  padding: 9px 13px;
+  width: auto;
+}
+.admin .filters button.inline-flex {
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+.admin .recordTools input {
+  flex: 1 1 180px;
+}
+.datePanel {
+  margin: 4px 0 16px;
+}
+.datePanel summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 13px;
+}
+.datePanel summary::after {
+  content: "⌄";
+  font-size: 17px;
+}
+.datePanel[open] summary::after {
+  transform: rotate(180deg);
+}
+.salesTiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.salesTiles button {
+  text-align: left;
+  transition: border-color 0.2s;
+}
+.salesTiles button:hover,
+.admin .filters button:hover {
+  border-color: #759dff;
+}
+.salesTiles span {
+  font-weight: 600;
+  color: #53647e;
+}
+.salesTiles svg {
+  padding: 8px;
+  box-sizing: content-box;
+  flex-shrink: 0;
+  background: #eaf1ff;
+  color: var(--accent);
+  border-radius: 11px;
+}
+.salesTiles button:nth-child(2n) svg {
+  background: #e2f7f2;
+  color: #097963;
+}
+.salesTiles button:nth-child(3n) svg {
+  background: #f3ebff;
+  color: #7d47c8;
+}
+.salesTiles strong {
+  display: block;
+  font-size: clamp(22px, 2vw, 32px);
+  line-height: 1.25;
+  margin-top: 14px;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.salesTiles button:first-child {
+  background: linear-gradient(120deg, #154aca, #346cfa);
+  color: white;
+  border-color: transparent;
+}
+.salesTiles button:first-child span {
+  color: white;
+}
+.salesTiles button:first-child svg {
+  color: white;
+  background: #ffffff29;
+}
+.orderStrip {
+  display: flex;
+  margin: 16px 0;
+  padding: 8px 0;
+}
+.orderStrip button {
+  justify-content: center;
+  flex: 1;
+  min-height: 40px;
+  color: #50617a;
+}
+.orderStrip button + button {
+  border-left: 1px solid var(--line);
+}
+.orderStrip i {
+  height: 8px;
+  width: 8px;
+  background: #ed9c1a;
+  border-radius: 50%;
+}
+.orderStrip button:nth-child(2) i {
+  background: #09ac86;
+}
+.orderStrip button:last-child i {
+  background: #e35b6d;
+}
+.orderStrip b {
+  color: var(--nav);
+}
+.latest .row {
+  margin-bottom: 12px;
+}
+.latestRow {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 60px minmax(0, 1fr) auto 110px;
+  text-align: left;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.latestRow span {
+  overflow-wrap: anywhere;
+}
+.latestRow small {
+  display: block;
+  color: #65738b;
+}
+.latestRow b:last-child {
+  text-align: right;
+}
+.latestRow:hover,
+.admin tbody tr:hover {
+  background: #f6f9ff;
+}
+.latestRow em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  color: #2454c8;
+  background: #edf3ff;
+  padding: 5px 10px;
+  border-radius: 20px;
+}
+.latestRow em[data-state="Cancelled"] {
+  color: #af2c47;
+  background: #fff0f1;
+}
+.latestRow em[data-state="Delivered"] {
+  color: #067866;
+  background: #e0f8ef;
+}
+.latestRow em[data-state="Pending Payment"] {
+  color: #93540c;
+  background: #fff6dd;
+}
+.adminCharts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.adminCharts .w-36 {
+  width: auto;
+}
+.adminCharts .flex-1 {
+  background: #edf2fb;
+  border-radius: 5px;
+}
+.adminCharts section:last-child i {
+  background: #16ad94;
+}
+.admin .records {
+  padding: 0;
+}
+.records th {
+  background: #edf2fa;
+  color: #526381;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.records td,
+.records th {
+  padding: 15px;
+  border-color: var(--line);
+}
+.records .row {
+  margin: 0;
+  padding: 12px 18px;
+}
+.records button {
+  min-height: 40px;
+}
+.records button:disabled {
+  opacity: 0.4;
+}
+.admin .modal {
+  padding: 24px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.admin .modal h3 {
+  margin-bottom: 15px;
+  text-transform: capitalize;
+}
+.admin .modal form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin .modal label {
+  font-weight: 600;
+  margin: 0;
+  min-width: 0;
+}
+.admin .modal input,
+.admin .modal select {
+  margin-bottom: 0;
+  font-weight: 400;
+}
+.admin .modal input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+}
+.recordDetails div {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+}
+.recordDetails dt {
+  color: #50617a;
+  text-transform: capitalize;
+}
+.admin .recordDetails {
+  max-height: 230px;
+  overflow: auto;
+  background: #f6f8fc;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+@media screen and (max-width: 980px) {
+  .admin {
+    display: block;
+  }
+  .admin aside {
+    display: none;
+  }
+  .admin .mobileMenu {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .admin .mobileBrand {
+    height: 62px;
+    padding: 0 16px;
+    position: sticky;
+    top: 0;
+    z-index: 8;
+  }
+  .mobileBrand button,
+  .navBrand button.mobileMenu {
+    width: 42px;
+    height: 42px;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 9px;
+    background: #ffffff15;
+  }
+  .admin main {
+    padding: 18px;
+  }
+  .adminCharts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media screen and (max-width: 680px) {
+  .admin main {
+    padding: 14px;
+  }
+  .adminTop h2 {
+    font-size: 24px;
+  }
+  .salesTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .salesTiles button,
+  .admin .panel {
+    padding: 14px;
+    border-radius: 14px;
+  }
+  .salesTiles span {
+    font-size: 12px;
+    gap: 6px;
+    line-height: 1.2;
+  }
+  .salesTiles svg {
+    padding: 5px;
+    width: 16px;
+    height: 16px;
+  }
+  .salesTiles strong {
+    font-size: clamp(18px, 5vw, 24px);
+    margin-top: 9px;
+  }
+  .orderStrip {
+    margin: 12px 0;
+  }
+  .orderStrip button {
+    flex-wrap: wrap;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .orderStrip b {
+    width: 100%;
+    font-size: 17px;
+  }
+  .latestRow {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .latestRow em {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    padding: 3px 7px;
+  }
+  .latestRow b:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .admin .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin .filters input,
+  .admin .filters select,
+  .admin .recordTools button.inline-flex {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .admin .filters button {
+    justify-content: center;
+  }
+  .admin input,
+  .admin select,
+  .adminLogin input {
+    font-size: 16px;
+  }
+  .admin .records {
+    padding: 0;
+  }
+  .records table,
+  .records tbody,
+  .records tr,
+  .records td {
+    display: block;
+    white-space: normal;
+    max-width: none;
+    width: 100%;
+  }
+  .records thead {
+    display: none;
+  }
+  .records tr {
+    border-bottom: 6px solid #f1f5fc;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .records td {
+    padding: 4px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .records td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: right;
+  }
+  .records td[data-label]::before {
+    content: attr(data-label);
+    text-transform: capitalize;
+    color: #63748e;
+    text-align: left;
+    flex-shrink: 0;
+  }
+  .records tr:not(.productRecord) td:first-child {
+    order: 1;
+  }
+  .records td .link {
+    background: #eff5ff;
+    width: 100%;
+    border-radius: 9px;
+    font-weight: 600;
+  }
+  .admin .modal {
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 20px 20px 0 0;
+    align-self: end;
+    padding: 20px 16px max(22px, env(safe-area-inset-bottom));
+  }
+  .admin .modal form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin .modal .float-right {
+    min-height: 42px;
+  }
+  .admin .modal button {
+    min-height: 42px;
+  }
+  .admin .overlay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .admin {
+    display: block;
+  }
+  .admin details,
+  .admin .mobileMenu {
+    display: none;
+  }
+}
