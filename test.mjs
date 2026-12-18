@@ -131,7 +131,6 @@ test("full shopping flow", async (t) => {
       brand: 1,
       category: 1,
       variants: "S,M",
-      stock: 2,
       active: true,
       images: "/0.webp",
     },
@@ -182,8 +181,39 @@ test("full shopping flow", async (t) => {
   assert.equal(o.amount, 2000);
   assert.equal(o.currency, "USD");
   assert.deepEqual(await request("place", order), o);
-  assert.ok(
-    (await request("place", { ...order, nonce: crypto.randomUUID() })).error,
+  const six = [
+    { variant: 1, qty: 3 },
+    { variant: 2, qty: 3 },
+  ];
+  assert.match(
+    (
+      await request("place", {
+        ...order,
+        items: six,
+        total: 6000,
+        nonce: crypto.randomUUID(),
+      })
+    ).error,
+    /Maximum 5/,
+  );
+  assert.match(
+    (await request("cart", { items: six, wishlist: [] })).error,
+    /Maximum 5/,
+  );
+  assert.match(
+    (await request("quote", { items: [{ variant: 1, qty: 6 }] })).error,
+    /Maximum 5/,
+  );
+  assert.equal(
+    (
+      await request("quote", {
+        items: [
+          { variant: 1, qty: 3 },
+          { variant: 2, qty: 2 },
+        ],
+      })
+    ).total,
+    5000,
   );
   await request("pay", { id: o.id, fail: true });
   assert.equal((await request("me")).orders[0].payment, "Failed");
@@ -218,9 +248,9 @@ test("full shopping flow", async (t) => {
   for (let i = 0; i < 2; i++)
     assert.deepEqual(await request("webhook", hook, sig), {});
   let dash = await request("dashboard", { staff: true });
-  assert.equal(dash.movements.length, 1);
+  assert.equal(dash.movements, undefined);
   assert.equal(dash.orders[0].status, "Confirmed");
-  assert.equal(dash.inventory.find((i) => i.variant === 1).stock, 0);
+  assert.equal(dash.inventory, undefined);
   let refund = {
     staff: true,
     id: o.id,
@@ -247,9 +277,9 @@ test("full shopping flow", async (t) => {
       ),
     ),
   );
-  assert.equal(attempts.filter((x) => x.status === "fulfilled").length, 1);
-  let pending = attempts.find((x) => x.status === "fulfilled").value;
-  assert.deepEqual(await request("cancel", { id: pending.id }), {});
+  assert.equal(attempts.filter((x) => x.status === "fulfilled").length, 2);
+  for (const pending of attempts)
+    assert.deepEqual(await request("cancel", { id: pending.value.id }), {});
   assert.equal((await request("me")).orders[0].status, "Cancelled");
   assert.equal(
     (await request("quote", { items: [{ variant: 2, qty: 2 }] })).total,

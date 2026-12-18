@@ -1,3 +1,4 @@
+import { MAX_PIECES, limitMessage } from "../../limits.mjs";
 import { hash, tx } from "../../db.mjs";
 import { contact, addressError } from "../../contact.mjs";
 import {
@@ -78,7 +79,7 @@ async function run(q, req, res, action, b, raw) {
       products:
         await q(`select (select coalesce(sum(l.qty),0) from order_items l join orders o on l.oid=o.id join product_variants pv on pv.id=l.variant where pv.product=p.id and o.status not in ('Pending Payment','Cancelled','Returned')) sold,p.id,p.name,p.price,p.original,p.category,p.sku,p.data-'cost'-'barcode'-'min' data,b.name brand,
 (select json_agg(url order by id) from product_images where product=p.id) images,
-(select json_agg(json_build_object('id',v.id,'name',v.name,'stock',i.stock) order by v.id) from product_variants v join inventory i on i.variant=v.id where v.product=p.id) variants,
+(select json_agg(json_build_object('id',v.id,'name',v.name) order by v.id) from product_variants v where v.product=p.id) variants,
 (select json_agg(json_build_object('name',u.name,'rating',r.rating,'text',r.data->>'text')) from product_reviews r join users u on u.id=r.uid where r.active and r.product=p.id) reviews
 from products p join brands b on b.id=p.brand join categories c on c.id=p.category where c.active and p.active order by p.id`),
       categories: await q("select * from categories where active order by id"),
@@ -260,6 +261,15 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       "insert into carts(uid) values($1) on conflict(uid) do update set uid=$1 returning id",
       uid,
     );
+    check(items.every((l) => Number.isInteger(l.qty) && l.qty > 0));
+    const incoming = items.reduce((sum, l) => sum + l.qty, 0);
+    if (incoming > MAX_PIECES) {
+      const [previous] = await q(
+        "select coalesce(sum(qty),0) as pieces from cart_items where cart=$1",
+        c,
+      );
+      check(!b.merge && incoming < Number(previous.pieces), limitMessage);
+    }
     if (!b.merge) await q("delete from cart_items where cart=$1", c);
     for (let l of items)
       await q(
@@ -509,7 +519,7 @@ export default async function handler(req, res) {
           p.variants.map((v) => ({
             variant: v.id,
             price: p.price,
-            available: v.stock,
+
             gst: p.data.gst,
           })),
         );

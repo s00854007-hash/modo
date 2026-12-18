@@ -1,3 +1,4 @@
+import { MAX_PIECES, limitMessage } from "./limits.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { contact, contactError, addressError } from "./contact.mjs";
 export const json = JSON.stringify;
@@ -232,6 +233,11 @@ export async function quote(q, items) {
     Array.isArray(items) && items.length && items.length <= 60,
     "Your bag is empty",
   );
+  check(
+    items.length <= MAX_PIECES &&
+      items.reduce((sum, l) => sum + l.qty, 0) <= MAX_PIECES,
+    limitMessage,
+  );
   let lines = [],
     subtotalCents = 0,
     seen = new Set();
@@ -241,16 +247,16 @@ export async function quote(q, items) {
     check(
       Number.isInteger(qty) &&
         qty > 0 &&
-        qty <= 99 &&
+        qty <= MAX_PIECES &&
         Number.isInteger(variant) &&
         !seen.has(variant),
     );
     seen.add(variant);
     let [p] = await q(
-      `select p.name,p.price,p.category,p.data->>'gst' gst,v.name size,i.stock-coalesce((select sum(l.qty) from order_items l join orders o on o.id=l.oid where o.status='Pending Payment' and l.variant=i.variant),0) available from inventory i join product_variants v on v.id=i.variant join products p on p.id=v.product join categories c on p.category=c.id where p.active and c.active and i.variant=$1 for update of i,p`,
+      `select p.name,p.price,p.category,p.data->>'gst' gst,v.name size from product_variants v join products p on p.id=v.product join categories c on p.category=c.id where p.active and c.active and v.id=$1`,
       variant,
     );
-    check(p && +p.available >= qty, "Stock changed. Please update your bag.");
+    check(p, "Product unavailable. Please update your bag.");
     lines.push({ ...p, variant, qty });
     subtotalCents += cents(p.price) * qty;
   }
@@ -412,22 +418,6 @@ export async function settle(q, o, p) {
     p.method,
   );
   for (let l of o.data.lines) {
-    let [i] = await q(
-      "update inventory set stock=stock-$1 where variant=$2 returning stock",
-      l.qty,
-      l.variant,
-    );
-    await q(
-      "insert into inventory_movements(variant,qty,reason) values($1,$2,'Sold')",
-      l.variant,
-      -l.qty,
-    );
-    if (i.stock <= 3 && env.ADMIN_EMAIL)
-      await q(
-        "insert into outbox(email,name) values($1,$2)",
-        env.ADMIN_EMAIL,
-        "Low stock · " + l.name + " · " + i.stock,
-      );
     await q(
       "delete from cart_items where cart=(select id from carts where uid=$1) and variant=$2",
       o.uid,

@@ -1,3 +1,4 @@
+import { MAX_PIECES, limitMessage } from "../limits.mjs";
 import Account from "../components/Account";
 import { DeliveryCountry, Mobile } from "../components/Mobile";
 import { browserProfile } from "../browser-profile.mjs";
@@ -50,8 +51,6 @@ const rating = (p: any) =>
         p.reviews.length
       ).toFixed(1)
     : "New";
-const stock = (p: any) =>
-  p.variants.reduce((a: number, v: any) => a + v.stock, 0);
 const tabs = ["Featured", "New arrivals", "Best sellers", "Deals"];
 export async function getStaticProps() {
   return {
@@ -209,7 +208,7 @@ export default function Home({ initialCatalog }: any) {
   function add(v: any, num = 1, buy = false) {
     let existing = items.find((x) => x.variant === v.id),
       n = (existing?.qty || 0) + num;
-    if (n > v.stock || n > 99) return N("No more available");
+    if (num > 0 && count + num > MAX_PIECES) return N(limitMessage);
     let next = items.filter((l) => l.variant !== v.id);
     if (n > 0) next.push({ variant: v.id, qty: n });
     Q(null);
@@ -267,7 +266,7 @@ export default function Home({ initialCatalog }: any) {
           </button>
         </div>
         <div className="row mt-3 text-xs text-gray-500">
-          {p.brand} · {stock(p) ? "In stock" : "Sold out"}
+          {p.brand}
           <span className="flex gap-1">
             <Star size={14} fill="#ffb328" stroke="none" />
             {rating(p)}
@@ -281,7 +280,7 @@ export default function Home({ initialCatalog }: any) {
           <button
             className="circle"
             aria-label="Add to bag"
-            disabled={!stock(p)}
+            disabled={busy}
             onClick={() =>
               p.variants.length > 1
                 ? (V(0), P(0), Y(1), Q(p))
@@ -351,23 +350,32 @@ export default function Home({ initialCatalog }: any) {
               </Button>
             ))}
           </div>
+          <p className="text-sm">
+            {limitMessage} {count} in your bag.
+          </p>
           <div className="flex gap-4 items-center">
             <button onClick={() => Y(Math.max(1, qty - 1))}>
               <Minus />
             </button>
             {qty}
-            <button onClick={() => Y(Math.min(v.stock, qty + 1))}>
+            <button
+              disabled={qty + count >= MAX_PIECES}
+              onClick={() => Y(qty + 1)}
+            >
               <Plus />
             </button>
-            {v.stock} available {heart(p)}
+            {heart(p)}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!v.stock} onClick={() => add(v, qty)}>
+            <Button
+              disabled={busy || count + qty > MAX_PIECES}
+              onClick={() => add(v, qty)}
+            >
               Add to bag
             </Button>
             <Button
               variant="outline"
-              disabled={!v.stock}
+              disabled={busy || count + qty > MAX_PIECES}
               onClick={() => add(v, qty, true)}
             >
               Buy now
@@ -594,15 +602,11 @@ export default function Home({ initialCatalog }: any) {
               <option value="1">Price ↑</option>
               <option value="-1">Price ↓</option>
             </select>
-            <button onClick={() => A({ ...filters, stock: !filters.stock })}>
-              {filters.stock ? "✓ " : ""}In stock
-            </button>
           </div>
           {grid(
             list
               .filter(
                 (p) =>
-                  (!filters.stock || stock(p)) &&
                   (!filters.brand || filters.brand === p.brand) &&
                   p.price >= +(filters.min || 0) &&
                   p.price <= +(filters.max || Infinity),
@@ -832,7 +836,11 @@ export default function Home({ initialCatalog }: any) {
                           <Minus />
                         </button>
                         {l.qty}
-                        <button onClick={() => add(v)}>
+                        <button
+                          disabled={busy || count >= MAX_PIECES}
+                          className="disabled:opacity-30"
+                          onClick={() => add(v)}
+                        >
                           <Plus />
                         </button>
                       </>
@@ -850,6 +858,9 @@ export default function Home({ initialCatalog }: any) {
             {!!count && (
               <div className="panel">
                 <h3>Order summary</h3>
+                <p className="text-sm mb-3">
+                  {count} of {MAX_PIECES} pieces · Maximum per order
+                </p>
                 {bill && <Totals bill={bill} />}
                 {quoteError && <p role="alert">{quoteError}</p>}
                 {page !== "bag" && (
@@ -930,6 +941,7 @@ export default function Home({ initialCatalog }: any) {
                 <Button
                   className="w-full"
                   disabled={
+                    count > MAX_PIECES ||
                     !bill ||
                     busy ||
                     (page === "payment" &&

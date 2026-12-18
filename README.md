@@ -22,7 +22,7 @@ Register with a password of 10 or more characters. Sign in immediately with the 
 
 ### Operations
 
-- Products require a category, brand, unique SKU, positive price, original price, GST, variant names and image URLs. Variants and images use comma-separated values. Variant edits append new values. Adjust existing stock under Inventory with signed quantities. Deactivate records referenced by transactions instead of deleting them.
+- Products require a category, brand, unique SKU, positive price, original price, GST, variant names and image URLs. Variants and images use comma-separated values. Variant edits append new values. Active products have no stock limits. Each order can contain up to five pieces across all variants. Deactivate records referenced by transactions instead of deleting them.
 - Open Orders to progress one stage at a time, attach courier details, approve a requested return with Returned, or cancel before shipment. For a refund, enter a whole-dollar amount and save separately. Cancellation and refund are independent. Check Refunds and the gateway before retrying uncertain requests. Resolve Refund required payments from late captures manually.
 - Reports use UTC order creation dates. Net revenue subtracts processed refunds. GST exports are original sale summaries. Use CSV or Excel for all filtered records and browser print for the visible report or individual receipt. Receipts are not certified tax invoices.
 - The API accepts same-origin JSON POST requests to /api/<action>. Examples include catalog, me, register, verify, login, cart, quote, place, resume, pay, cancel, dashboard, save and delete. Staff requests include staff=true in JSON and require a separate session. The webhook accepts signed raw JSON. See pages/api/[action].ts, commerce.mjs and admin.mjs.
@@ -39,7 +39,7 @@ Use a dedicated PostgreSQL database or private Supabase database schema, with TL
 
 ## Checks and limitations
 
-npm test runs an isolated in-memory integration scenario using the API handler, signed synthetic webhooks and simulated payments. It covers registration, login, role enforcement, product creation, cart merge, server pricing, duplicate orders, stock reservations, duplicate captures, failure, partial refund, over-refund rejection and cancellation. npm run build performs type checking and compilation.
+npm test runs an isolated in-memory integration scenario using the API handler, signed synthetic webhooks and simulated payments. It covers registration, login, role enforcement, product creation, cart merge, server pricing, duplicate orders, order quantity limits, duplicate captures, failure, partial refund, over-refund rejection and cancellation. npm run build performs type checking and compilation.
 
 External gateway, email, Supabase uploads and hosted PostgreSQL require live staging checks. The sample uses one local shadcn-style button and custom forms. Admin reports load permitted datasets in memory and paginate in the browser. Large catalogs need server pagination. Customer routes use hashes and SEO fields are stored without per-product server metadata. Policy content, business contact and social links require merchant input. Automatic reconciliation after ambiguous network failures, full accounting exports, comprehensive accessibility testing, distributed load testing and an independent security review are outstanding. Do not accept real payments until these launch checks are complete.
 

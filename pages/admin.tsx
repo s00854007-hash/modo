@@ -41,10 +41,9 @@ function ProductPhoto({
 }
 const forms: any = {
   products:
-    "name sku barcode description category brand cost price original gst min variants stock attributes images seo featured active",
+    "name sku barcode description category brand cost price original gst variants attributes images seo featured active",
   categories: "name parent description image active",
   brands: "name",
-  inventory: "qty reason",
   customers: "active",
   reviews: "active",
   orders: "status courier tracking amount",
@@ -53,15 +52,12 @@ const forms: any = {
 };
 const create = ["products", "categories", "brands"];
 const labels: any = {
-  stock: "Opening stock per new variant",
   variants: "Variants · comma separated, additions only",
   images: "Image URLs · comma separated",
-  min: "Minimum",
   price: "Selling price (USD)",
   original: "Original price (USD)",
   cost: "Cost (USD)",
   amount: "Refund USD · leave empty to change status",
-  qty: "Adjustment (+ or −)",
   per: "Uses per customer",
   limit: "Total uses",
   uid: "Customer ID",
@@ -140,9 +136,7 @@ export default function Admin() {
     (!start || r.created.slice(0, 10) >= start) &&
     (!end || r.created.slice(0, 10) <= end);
   let orders: any[] = data.orders?.filter(filter) || [],
-    sales = orders.filter((o) => o.pid),
-    inventory = data.inventory || [],
-    low = inventory.filter((x: any) => x.stock <= +(x.minimum || 0));
+    sales = orders.filter((o) => o.pid);
   let time: any = {};
   for (let o of orders) {
     let date = new Date(o.created),
@@ -171,7 +165,6 @@ export default function Admin() {
     };
   if (data.products) stats.Products = data.products.length;
   if (data.customers) stats.Customers = data.customers.length;
-  if (data.inventory) stats["Low stock"] = low.length;
   let tables: any = { ...data };
   delete tables.rights;
   if (data.orders)
@@ -553,12 +546,6 @@ export default function Admin() {
                           "Delivered",
                           "Returned",
                           "Cancelled",
-                        ],
-                        reason: [
-                          "Received",
-                          "Adjustment",
-                          "Damaged",
-                          "Returned",
                         ],
                       } as any
                     )[f];

@@ -18,20 +18,13 @@ export async function admin(q, user, b) {
       products: `select p.*, (select string_agg(url,',' order by id) from product_images where product=p.id) images,(select string_agg(name,',' order by id) from product_variants where product=p.id) variants from products p`,
       categories: "select * from categories",
       brands: "select * from brands",
-      inventory:
-        "select i.*,p.name,v.name size,p.data->>'min' minimum from inventory i join product_variants v on v.id=i.variant join products p on p.id=v.product",
-      movements: "select * from inventory_movements",
       orders: ordersSQL,
       customers: "select id,email,name,active,verified,created,data from users",
       reviews: "select * from product_reviews",
       settings: "select * from website_banners",
       audit: "select * from audit_logs",
     })) {
-      if (
-        can(name) ||
-        can(name + "_read") ||
-        (name === "movements" && can("inventory"))
-      )
+      if (can(name) || can(name + "_read"))
         result[name] = await q(sql + " order by 1 desc");
     }
     return result;
@@ -73,6 +66,7 @@ export async function admin(q, user, b) {
       images,
       variants,
       stock,
+      min,
       ...meta
     } = d;
     check(
@@ -108,24 +102,10 @@ export async function admin(q, user, b) {
     }
     for (let size of variants.split(","))
       await q(
-        "with v as (insert into product_variants(product,name) values($1,$2) on conflict do nothing returning id) insert into inventory(variant,stock) select id,$3 from v",
+        "insert into product_variants(product,name) values($1,$2) on conflict do nothing",
         p.id,
         size.trim(),
-        stock || 0,
       );
-  } else if (k === "inventory") {
-    let [row] = await q(
-      "update inventory set stock=stock+$2 where id=$1 and stock+$2>=coalesce((select sum(qty) from order_items join orders on orders.id=oid where variant=inventory.variant and status='Pending Payment'),0) returning variant",
-      id,
-      d.qty,
-    );
-    check(row, "Stock reserved or unavailable");
-    await q(
-      "insert into inventory_movements(variant,qty,reason) values($1,$2,$3)",
-      row.variant,
-      d.qty,
-      d.reason,
-    );
   } else if (k === "orders") {
     let [o] = await q("select * from orders where id=$1 for update", id);
     if (o.status === "Pending Payment" && d.status === "Cancelled")
@@ -165,20 +145,6 @@ export async function admin(q, user, b) {
               )
             ).length,
           );
-        if (["Returned", "Cancelled"].includes(d.status))
-          for (let l of o.data.lines) {
-            await q(
-              "update inventory set stock=stock+$1 where variant=$2",
-              l.qty,
-              l.variant,
-            );
-            await q(
-              "insert into inventory_movements(variant,qty,reason) values($1,$2,$3)",
-              l.variant,
-              l.qty,
-              d.status,
-            );
-          }
         await history(q, id, d.status);
       }
     }

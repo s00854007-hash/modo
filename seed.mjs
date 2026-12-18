@@ -21,7 +21,7 @@ await tx(async (q) => {
       "Super Admin": "all",
       "Product Manager": "products categories brands reviews settings",
       "Order Manager": "orders payments refunds returns shipping",
-      "Inventory Manager": "inventory",
+
       "Support Staff": "customers orders_read returns_read reviews",
     })) {
       let [{ id }] = await q(
@@ -117,7 +117,7 @@ await tx(async (q) => {
         "MO" + i,
         price,
         original,
-        JSON.stringify({ description, featured: true, gst: 5, min: 3 }),
+        JSON.stringify({ description, featured: true, gst: 5 }),
       );
       await q(
         "insert into product_images(product,url) values($1,$2)",
@@ -130,14 +130,9 @@ await tx(async (q) => {
           ? ["S", "M", "L"]
           : ["Standard"])
         await q(
-          "insert into inventory(variant,stock) values($1,12)",
-          (
-            await q(
-              "insert into product_variants(product,name) values($1,$2) returning id",
-              id,
-              size,
-            )
-          )[0].id,
+          "insert into product_variants(product,name) values($1,$2)",
+          id,
+          size,
         );
     }
     await q(
