@@ -1106,7 +1106,7 @@ export default function Home({ initialCatalog }: any) {
             {me.orders
               .filter((o: any) => page !== "result" || o.id === +arg)
               .map((o: any) => (
-                <Receipt o={o} key={o.id}>
+                <Receipt o={o} key={o.id} tracking>
                   {o.status === "Confirmed" && o.payment === "Successful" && (
                     <p className="my-3 rounded-xl bg-emerald-50 p-3 text-emerald-800">
                       <strong>Order confirmed.</strong> Your order will be delivered shortly.

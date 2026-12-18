@@ -1,4 +1,5 @@
 import React from "react";
+import { Truck, ChevronDown } from "lucide-react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 const buttonVariants = cva(
@@ -38,7 +39,35 @@ export async function api(action: string, b: any = {}) {
   if (!r.ok) throw Error(data.error);
   return data;
 }
-export function Receipt({ o, children }: any) {
+function TrackItem({ order, name }: { order: any; name: string }) {
+  const preparing = ["Confirmed", "Processing", "Packed"].includes(order.status);
+  const message = preparing
+    ? "Your item will be dispatched soon."
+    : order.status === "Shipped"
+      ? "Your item has been dispatched."
+      : order.status === "Out for Delivery"
+        ? "Your item is out for delivery."
+        : order.status === "Delivered"
+          ? "Your item has been delivered."
+          : null;
+  if (!message) return null;
+  return (
+    <details className="group my-2 print:hidden">
+      <summary
+        className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+        aria-label={`Track item: ${name}`}
+      >
+        <Truck size={17} aria-hidden />
+        Track item
+        <ChevronDown size={16} aria-hidden className="group-open:rotate-180" />
+      </summary>
+      <div className="mt-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
+        {message}
+      </div>
+    </details>
+  );
+}
+export function Receipt({ o, children, tracking = false }: any) {
   return (
     <article className="panel my-4">
       <div className="row">
@@ -49,11 +78,14 @@ export function Receipt({ o, children }: any) {
         {new Date(o.created).toLocaleString()} · {o.email}
       </p>
       {o.data.lines.map((l: any) => (
-        <div key={l.variant} className="row">
-          <span>
-            {l.name} · {l.size} × {l.qty}
-          </span>
-          {money(l.qty * l.price)}
+        <div key={l.variant}>
+          <div className="row">
+            <span>
+              {l.name} · {l.size} × {l.qty}
+            </span>
+            {money(l.qty * l.price)}
+          </div>
+          {tracking && <TrackItem order={o} name={l.name} />}
         </div>
       ))}
       <Totals bill={o.data} />
