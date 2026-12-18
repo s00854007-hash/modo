@@ -118,6 +118,11 @@ test("full shopping flow", async (t) => {
   await db.exec("insert into user_roles(uid,role) values(1,1)");
   assert.ok((await request("login", { ...login, staff: true })).error);
   await db.exec("update users set verified=true where id=1");
+  await db.exec(`update user_roles set data='{"adminId":"1234567890"}' where uid=1`);
+  const numericLogin = { ...login, email: "1234567890", staff: true };
+  assert.ok((await request("login", { ...numericLogin, staff: false })).error);
+  assert.ok((await request("login", { ...numericLogin, password: "wrong" })).error);
+  assert.ok(!(await request("login", numericLogin)).error);
   await request("login", { ...login, staff: true });
   let product = {
     staff: true,

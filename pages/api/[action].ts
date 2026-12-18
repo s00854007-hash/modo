@@ -94,8 +94,15 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
   if (action === "me" && !u) return {};
   if (["register", "login", "forgot", "subscribe"].includes(action)) {
     email = email?.trim().toLowerCase();
-    if (staff && action === "login" && /^\d{10}$/.test(email))
-      email = email + "@modo.local";
+    if (staff && action === "login" && /^\d{10}$/.test(email)) {
+      const matches = await q(
+        "select u.email from users u join user_roles r on r.uid=u.id where r.data->>'adminId'=$1 or u.email=$2",
+        email,
+        email + "@modo.local",
+      );
+      check(matches.length === 1, "Invalid login");
+      email = matches[0].email;
+    }
     check(
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length < 255,
       "Check email",
