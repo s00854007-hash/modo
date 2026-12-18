@@ -46,7 +46,6 @@ const forms: any = {
     "name sku barcode description category brand cost price original gst variants attributes images seo featured active",
   categories: "name parent description image active",
   brands: "name",
-  customers: "active",
   reviews: "active",
   orders: "status courier tracking amount",
   settings:
@@ -149,7 +148,12 @@ export default function Admin() {
           </label>
           <label>
             Password
-            <input name="password" type="password" autoComplete="current-password" required />
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
           </label>
           <Button>Sign in</Button>
           {toast}
@@ -249,6 +253,8 @@ export default function Admin() {
     columns[section] || keys.filter((x) => !["updated", "data"].includes(x));
   function display(key: string, v: any) {
     if (v == null) return "—";
+    if (section === "customers" && key === "active")
+      return v ? "Active" : "Blocked";
     if (["revenue", "total", "gst", "amount", "spend"].includes(key))
       return money(Number(v));
     if (key === "created") return new Date(v).toLocaleDateString();
@@ -290,6 +296,32 @@ export default function Admin() {
     URL.revokeObjectURL(a.href);
   }
   let k = ["returns", "shipping"].includes(section) ? "orders" : section;
+  function manageCustomer(remove = false) {
+    const action = remove ? "Delete" : edit.active ? "Block" : "Unblock";
+    const detail = remove
+      ? "This permanently removes the account, saved addresses, bag, wishlist and reviews. Order and payment records are retained. This cannot be undone."
+      : edit.active
+        ? "This signs them out everywhere and prevents sign-in until unblocked."
+        : "They will be able to sign in again.";
+    if (!confirm(action + " " + edit.email + "?\n\n" + detail)) return;
+    run(async () => {
+      await call(remove ? "delete" : "save", {
+        section: "customers",
+        id: edit.id,
+        fields: remove ? { confirmDelete: true } : { active: !edit.active },
+      });
+      E(null);
+      if (remove && page && rows.length === page * 12 + 1) P(page - 1);
+      await refresh();
+      N(
+        remove
+          ? "Account deleted"
+          : edit.active
+            ? "Customer blocked"
+            : "Customer unblocked",
+      );
+    });
+  }
   function mutate(action: string) {
     if (!confirm("Confirm " + action + "?")) return;
     run(async () => {
@@ -471,7 +503,11 @@ export default function Admin() {
                       <>
                         <th></th>
                         {shown.map((x) => (
-                          <th key={x}>{x}</th>
+                          <th key={x}>
+                            {section === "customers" && x === "active"
+                              ? "Status"
+                              : x}
+                          </th>
                         ))}
                       </>
                     )}
@@ -538,7 +574,14 @@ export default function Admin() {
                             </button>
                           </td>
                           {shown.map((x) => (
-                            <td data-label={x} key={x}>
+                            <td
+                              data-label={
+                                section === "customers" && x === "active"
+                                  ? "Status"
+                                  : x
+                              }
+                              key={x}
+                            >
                               {display(x, r[x])}
                             </td>
                           ))}
@@ -603,12 +646,31 @@ export default function Admin() {
                     .filter(([key]) => key !== "data")
                     .map(([key, value]) => (
                       <div key={key}>
-                        <dt>{key.replaceAll("_", " ")}</dt>
+                        <dt>
+                          {k === "customers" && key === "active"
+                            ? "Status"
+                            : key.replaceAll("_", " ")}
+                        </dt>
                         <dd>{display(key, value)}</dd>
                       </div>
                     ))}
                 </dl>
               ) : null}
+              {k === "customers" && can(k) && (
+                <div className="flex flex-wrap gap-3 my-4">
+                  <Button disabled={busy} onClick={() => manageCustomer()}>
+                    {edit.active ? "Block customer" : "Unblock customer"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="text-red-700"
+                    disabled={busy}
+                    onClick={() => manageCustomer(true)}
+                  >
+                    Delete account
+                  </Button>
+                </div>
+              )}
               {k === "customers" &&
                 (data.orders || [])
                   .filter((o: any) => o.uid === edit.id)

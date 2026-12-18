@@ -114,7 +114,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       );
       return {};
     }
-    let [a] = await q("select * from users where email=$1", email);
+    let [a] = await q("select * from users where email=$1 for share", email);
     if (action === "register") {
       check(
         !a && password?.length >= 10 && b.name,
@@ -132,11 +132,9 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       return {};
     }
     if (action === "login") {
-      check(
-        a?.active &&
-          a.password === (await hash(password, a.password.split(":")[0])),
-        "Invalid login",
-      );
+      check(typeof password === "string", "Invalid login");
+      const candidate = await hash(password, a?.password?.split(":")[0]);
+      check(a?.active && a.password === candidate, "Invalid login");
       if (staff)
         check(
           a.verified &&
@@ -160,7 +158,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       );
       return {};
     }
-    if (a) {
+    if (a?.active) {
       let t = random(),
         kind = "reset";
       await q(

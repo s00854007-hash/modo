@@ -6,7 +6,7 @@ import {
   refund,
   cancelPending,
 } from "./commerce.mjs";
-export const ordersSQL = `select o.*,p.status payment,p.data->>'reason' as payment_reason,p.data->>'processing' as processing,p.method,p.pid,u.email,(select json_agg(h order by h.id) from order_status_history h where h.oid=o.id) timeline,(select data from shipments where oid=o.id) shipment,(select status from return_requests where oid=o.id) request,(select json_agg(r) from refunds r where r.oid=o.id) refunds from orders o join users u on u.id=o.uid join payments p on p.oid=o.id`;
+export const ordersSQL = `select o.*,p.status payment,p.data->>'reason' as payment_reason,p.data->>'processing' as processing,p.method,p.pid,coalesce(u.email,o.data->'address'->>'email','Deleted customer') email,(select json_agg(h order by h.id) from order_status_history h where h.oid=o.id) timeline,(select data from shipments where oid=o.id) shipment,(select status from return_requests where oid=o.id) request,(select json_agg(r) from refunds r where r.oid=o.id) refunds from orders o left join users u on u.id=o.uid join payments p on p.oid=o.id`;
 export async function admin(q, user, b) {
   let rights = user.rights,
     all = rights.includes("all"),
@@ -19,7 +19,8 @@ export async function admin(q, user, b) {
       categories: "select * from categories",
       brands: "select * from brands",
       orders: ordersSQL,
-      customers: "select id,email,name,active,verified,created,data from users",
+      customers:
+        "select id,email,name,active,verified,created,data from users where not exists(select 1 from user_roles where uid=users.id)",
       reviews: "select * from product_reviews",
       settings: "select * from website_banners",
       audit: "select * from audit_logs",
@@ -36,6 +37,46 @@ export async function admin(q, user, b) {
     k,
     json({ id, action, fields: d }),
   );
+  if (k === "customers") {
+    const [customer] = await q(
+      "select email from users where id=$1 and not exists(select 1 from user_roles where uid=$1) for update",
+      id,
+    );
+    check(customer, "Customer unavailable");
+    if (action === "save") {
+      check(typeof d.active === "boolean");
+      await q("update users set active=$2 where id=$1", id, d.active);
+      if (!d.active) await q("delete from sessions where uid=$1", id);
+      return {};
+    }
+    check(
+      action === "delete" && d.confirmDelete === true,
+      "Confirm customer deletion",
+    );
+    await q("delete from sessions where uid=$1", id);
+    await q("delete from addresses where uid=$1", id);
+    await q(
+      "delete from cart_items where cart in (select id from carts where uid=$1)",
+      id,
+    );
+    await q("delete from carts where uid=$1", id);
+    await q(
+      "delete from wishlist_items where wishlist in (select id from wishlists where uid=$1)",
+      id,
+    );
+    await q("delete from wishlists where uid=$1", id);
+    await q("delete from product_reviews where uid=$1", id);
+    await q("delete from newsletter where email=$1", customer.email);
+    await q(
+      "delete from outbox where email=$1 and name='Modo · reset'",
+      customer.email,
+    );
+    await q("update coupon_usage set uid=null where uid=$1", id);
+    await q("update audit_logs set uid=null where uid=$1", id);
+    await q("update orders set uid=null where uid=$1", id);
+    await q("delete from users where id=$1", id);
+    return {};
+  }
   if (action === "delete") {
     check(["products", "categories", "brands", "reviews"].includes(k));
     if (k === "products") {
@@ -148,19 +189,8 @@ export async function admin(q, user, b) {
         await history(q, id, d.status);
       }
     }
-  } else if (k === "customers" || k === "reviews") {
-    if (k === "customers")
-      check(
-        !(await q("select id from user_roles where uid=$1", id)).length,
-        "Admin accounts cannot be disabled here",
-      );
-    await q(
-      "update " +
-        (k === "customers" ? "users" : "product_reviews") +
-        " set active=$2 where id=$1",
-      id,
-      !!d.active,
-    );
+  } else if (k === "reviews") {
+    await q("update product_reviews set active=$2 where id=$1", id, !!d.active);
   } else if (k === "settings") {
     await q("update website_banners set data=$2 where id=$1", id, json(d));
   } else if (k === "brands") {

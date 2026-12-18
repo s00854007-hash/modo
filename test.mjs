@@ -118,10 +118,14 @@ test("full shopping flow", async (t) => {
   await db.exec("insert into user_roles(uid,role) values(1,1)");
   assert.ok((await request("login", { ...login, staff: true })).error);
   await db.exec("update users set verified=true where id=1");
-  await db.exec(`update user_roles set data='{"adminId":"1234567890"}' where uid=1`);
+  await db.exec(
+    `update user_roles set data='{"adminId":"1234567890"}' where uid=1`,
+  );
   const numericLogin = { ...login, email: "1234567890", staff: true };
   assert.ok((await request("login", { ...numericLogin, staff: false })).error);
-  assert.ok((await request("login", { ...numericLogin, password: "wrong" })).error);
+  assert.ok(
+    (await request("login", { ...numericLogin, password: "wrong" })).error,
+  );
   assert.ok(!(await request("login", numericLogin)).error);
   await request("login", { ...login, staff: true });
   let product = {
@@ -380,6 +384,63 @@ test("full shopping flow", async (t) => {
   await db.exec("update user_roles set role=1");
   assert.deepEqual(await request("save", { ...refund, id: session.id }), {});
   assert.equal((await request("me")).orders[0].payment, "Partially Refunded");
+  await t.test(
+    "customer blocking, session revocation and deletion preserve order history",
+    async () => {
+      const customer = {
+        ...login,
+        email: "customer@example.com",
+        countryCode: "US",
+        phone: "2025550123",
+      };
+      assert.deepEqual(await request("register", customer), {});
+      assert.deepEqual(await request("login", customer), {});
+      const id = (await request("me")).user.id;
+      const target = { staff: true, section: "customers", id };
+      assert.ok(
+        (await request("save", { ...target, id: 1, fields: { active: false } }))
+          .error,
+      );
+      assert.ok(
+        (
+          await request("delete", {
+            ...target,
+            id: 1,
+            fields: { confirmDelete: true },
+          })
+        ).error,
+      );
+      await request("address", { address });
+      await request("cart", { items, wishlist: [1] });
+      await db.query("update orders set uid=$1 where id=$2", [id, session.id]);
+      assert.deepEqual(
+        await request("save", { ...target, fields: { active: false } }),
+        {},
+      );
+      assert.deepEqual(await request("me"), {});
+      assert.equal((await request("login", customer)).error, "Invalid login");
+      assert.deepEqual(await request("forgot", { email: customer.email }), {});
+      assert.deepEqual(
+        await request("save", { ...target, fields: { active: true } }),
+        {},
+      );
+      assert.deepEqual(await request("me"), {});
+      assert.deepEqual(await request("login", customer), {});
+      assert.ok((await request("delete", target)).error);
+      assert.deepEqual(
+        await request("delete", { ...target, fields: { confirmDelete: true } }),
+        {},
+      );
+      assert.deepEqual(await request("me"), {});
+      assert.equal((await request("login", customer)).error, "Invalid login");
+      const dashboard = await request("dashboard", { staff: true });
+      assert.equal(dashboard.customers.length, 0);
+      assert.equal(dashboard.orders.find((o) => o.id === session.id).uid, null);
+      assert.deepEqual(await request("register", customer), {});
+      await request("login", customer);
+      assert.deepEqual((await request("me")).orders, []);
+    },
+  );
 });
 
 import { checkoutDetails, contactError } from "./contact.mjs";
