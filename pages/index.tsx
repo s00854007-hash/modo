@@ -44,6 +44,52 @@ import {
   rupees,
 } from "../components/ui";
 const go = (s: string) => (location.hash = s);
+
+function PaymentSuccess({ order }: { order: any }) {
+  const [seconds, setSeconds] = state(3);
+  const title = useRef<HTMLHeadingElement>(null);
+  effect(() => {
+    title.current?.focus();
+    const interval = window.setInterval(
+      () => setSeconds((n) => Math.max(1, n - 1)),
+      1000,
+    );
+    const redirect = window.setTimeout(() => {
+      if (location.hash === "#result/" + order.id)
+        location.replace("#account/orders");
+    }, 3000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(redirect);
+    };
+  }, [order.id]);
+  const charge = order.data.charge;
+  return (
+    <section className="payment-success" aria-labelledby="payment-title">
+      <div className="paid-check">
+        <Check size={38} strokeWidth={3} aria-hidden />
+      </div>
+      <h2 tabIndex={-1} ref={title} id="payment-title">
+        Order confirmed
+      </h2>
+      <p>Payment successful for order #{order.id}.</p>
+      <p>Your order will be delivered shortly.</p>
+      <strong>
+        {charge?.currency === "INR"
+          ? rupees(charge.amount) + " INR"
+          : money(order.total) + " USD"}
+      </strong>
+      <p role="status">
+        Redirecting to My Orders in {seconds}{" "}
+        {seconds === 1 ? "second" : "seconds"}…
+      </p>
+      <div className="paid-timer" aria-hidden />
+      <Button onClick={() => location.replace("#account/orders")}>
+        View my orders <ArrowRight size={18} />
+      </Button>
+    </section>
+  );
+}
 const rating = (p: any) =>
   p.reviews
     ? (
@@ -1032,6 +1078,11 @@ export default function Home({ initialCatalog }: any) {
           </form>
         );
       if (["account", "result", "orders"].includes(page)) {
+        if (page === "result") {
+          const order = me.orders.find((o: any) => o.id === Number(arg));
+          if (order?.payment === "Successful" && order.status === "Confirmed")
+            return <PaymentSuccess key={order.id} order={order} />;
+        }
         const section =
           page !== "account"
             ? "orders"
@@ -1056,6 +1107,11 @@ export default function Home({ initialCatalog }: any) {
               .filter((o: any) => page !== "result" || o.id === +arg)
               .map((o: any) => (
                 <Receipt o={o} key={o.id}>
+                  {o.status === "Confirmed" && o.payment === "Successful" && (
+                    <p className="my-3 rounded-xl bg-emerald-50 p-3 text-emerald-800">
+                      <strong>Order confirmed.</strong> Your order will be delivered shortly.
+                    </p>
+                  )}
                   {o.status === "Pending Payment" && (
                     <Button
                       disabled={busy}
@@ -1063,7 +1119,7 @@ export default function Home({ initialCatalog }: any) {
                         run(async () => {
                           if (o.processing) {
                             await api("pay", { id: o.id });
-                            await load();
+                            await result(o);
                             return;
                           }
                           await pay(await api("resume", { id: o.id }));

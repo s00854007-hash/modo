@@ -1,7 +1,7 @@
 import { AdminBrand, AdminNav, Overview } from "../components/AdminOverview";
 import { LogOut, Printer, Plus, SlidersHorizontal } from "lucide-react";
 import { useState, useEffect } from "react";
-import { api, Button, Receipt, Fields, values, money } from "../components/ui";
+import { api, Button, Receipt, values, money } from "../components/ui";
 import { ImageOff } from "lucide-react";
 
 function productPhotos(images = "") {
@@ -143,7 +143,14 @@ export default function Admin() {
         >
           <AdminBrand />
           <h2>Admin sign in</h2>
-          <Fields names="email password" />
+          <label>
+            Admin ID or email
+            <input name="email" autoComplete="username" required />
+          </label>
+          <label>
+            Password
+            <input name="password" type="password" autoComplete="current-password" required />
+          </label>
           <Button>Sign in</Button>
           {toast}
         </form>
