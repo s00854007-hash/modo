@@ -28,8 +28,7 @@ export async function browserProfile(action, fields) {
     ).join("-");
   const stored = localStorage.getItem(id);
   if (action === "register") {
-    if (stored || email === "testcashfreelogin@gmail.com")
-      throw Error("This account already exists. Sign in instead.");
+    if (stored) throw Error("This account already exists. Sign in instead.");
     if (fields.password.length < 10 || !fields.name.trim())
       throw Error("Enter your name and at least 10 password characters.");
     const data = contact(fields);

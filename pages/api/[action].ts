@@ -48,7 +48,7 @@ async function run(q, req, res, action, b, raw) {
         order.order_id,
       );
       check(
-        o &&
+        o?.gateway?.startsWith(demo() ? "demo_" : "modo_") &&
           order.order_currency === charge(o).currency &&
           order.order_amount === charge(o).amount,
       );
@@ -391,6 +391,7 @@ from products p join brands b on b.id=p.brand join categories c on c.id=p.catego
       o?.status === "Pending Payment" && o.data.currency === "USD",
       "Check order history",
     );
+    check(o.gateway?.startsWith(demo() ? "demo_" : "modo_"), "This payment provider is no longer available.");
     if (!demo() && !o.session) {
       const state = await checkCardAttempts(q, o);
       if (state !== "open") return { id: o.id, state };
@@ -478,48 +479,7 @@ export default async function handler(req, res) {
     if (action === "webhook") verify(raw, req.headers);
     if ((env.NODE_ENV === "production" || env.VERCEL) && !env.DATABASE_URL) {
       if (action === "catalog") return res.json(require("../../preview.json"));
-      const reviewer = "testcashfreelogin@gmail.com";
-      const enabled = Date.now() < Date.parse("2027-01-17T00:00:00Z");
-      const authorized = (token: string) =>
-        enabled &&
-        digest(token) ===
-          "81a122bc0081d9ba97865682f8e58303c4efb77a1ea75c61994c6add917bc3b1";
-      if (action === "login") {
-        const { email, password, staff } = JSON.parse(raw.toString());
-        check(
-          !staff &&
-            email?.trim().toLowerCase() === reviewer &&
-            typeof password === "string" &&
-            password.length <= 128,
-          "Invalid reviewer login",
-        );
-        const token = await hash(password, "modo-review-20261217");
-        check(authorized(token), "Invalid or expired reviewer login");
-        res.setHeader(
-          "Set-Cookie",
-          "__Host-review=" +
-            token +
-            "; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600",
-        );
-        return res.json({ review: true });
-      }
-      if (action === "logout") {
-        res.setHeader(
-          "Set-Cookie",
-          "__Host-review=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
-        );
-        return res.json({});
-      }
-      if (action === "me")
-        return res.json(
-          authorized(req.cookies["__Host-review"])
-            ? {
-                user: { name: "", email: reviewer, review: true, data: {} },
-                addresses: [],
-                orders: [],
-              }
-            : {},
-        );
+      if (action === "me" || action === "logout") return res.json({});
       if (action === "quote") {
         const { products } = require("../../preview.json");
         const rows = products.flatMap((p) =>

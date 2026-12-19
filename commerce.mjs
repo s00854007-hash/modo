@@ -412,7 +412,7 @@ export async function settle(q, o, p) {
   }
   check(p.status === "captured", "Payment pending");
   await q(
-    "update payments set pid=$2,status='Successful',method=$3 where oid=$1",
+    "update payments set pid=$2,status='Successful',method=$3,data='{}' where oid=$1",
     o.id,
     p.id,
     p.method,
@@ -445,8 +445,8 @@ export async function refund(q, o, amount) {
       100
     : amount;
   let r = { id: crypto.randomUUID(), status: "processed" };
+  check(o.gateway?.startsWith(demo() ? "demo_" : "modo_"), "Use the original payment provider for refunds.");
   if (!demo()) {
-    check(o.gateway.startsWith("modo_"));
     const [{ n }] = await q(
       "select count(*) n from refunds where oid=$1",
       o.id,

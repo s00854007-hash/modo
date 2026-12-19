@@ -332,7 +332,9 @@ test("full shopping flow", async (t) => {
     }
     assert.equal(body.order_amount, 172480);
     assert.equal(body.order_currency, "INR");
-    assert.equal(body.order_meta.payment_methods, "cc,dc");
+    // Leave authentication to Cashfree and the issuer, including frictionless payments.
+    assert.deepEqual(body.order_meta, { payment_methods: "cc,dc" });
+    assert.doesNotMatch(JSON.stringify(Object.keys(body)), /otp|3ds|authentication/i);
     remote = body;
     return Response.json({ ...body, payment_session_id: "session_test" });
   });

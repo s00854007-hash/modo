@@ -711,12 +711,7 @@ export default function Home({ initialCatalog }: any) {
           onSubmit={(e) => {
             let d = values(e);
             run(async () => {
-              const local =
-                db.preview &&
-                (page === "register" ||
-                  (page === "login" &&
-                    String(d.email).trim().toLowerCase() !==
-                      "testcashfreelogin@gmail.com"));
+              const local = db.preview && ["register", "login"].includes(page);
               const r = local
                 ? await browserProfile(page, d)
                 : await api(page, { ...d, token: arg });
@@ -1112,30 +1107,40 @@ export default function Home({ initialCatalog }: any) {
                       <strong>Order confirmed.</strong> Your order will be delivered shortly.
                     </p>
                   )}
-                  {o.status === "Pending Payment" && (
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          if (o.processing) {
-                            await api("pay", { id: o.id });
-                            await result(o);
-                            return;
-                          }
-                          await pay(await api("resume", { id: o.id }));
-                        })
-                      }
-                    >
-                      {o.processing
-                        ? "Check payment status"
-                        : o.payment === "Failed"
-                          ? "Try another card"
-                          : "Resume payment"}{" "}
-                      {!o.processing &&
-                        o.data.charge &&
-                        rupees(o.data.charge.amount)}
-                    </Button>
-                  )}
+                  {o.status === "Pending Payment" &&
+                    !(!db.demo && !db.paymentsUnavailable && o.gateway?.startsWith("modo_")) &&
+                    !(db.demo && o.gateway?.startsWith("demo_")) && (
+                      <p>
+                        Payment cannot be resumed for this order. Contact
+                        support if you were charged.
+                      </p>
+                    )}
+                  {o.status === "Pending Payment" &&
+                    ((!db.demo && !db.paymentsUnavailable && o.gateway?.startsWith("modo_")) ||
+                      (db.demo && o.gateway?.startsWith("demo_"))) && (
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            if (o.processing) {
+                              await api("pay", { id: o.id });
+                              await result(o);
+                              return;
+                            }
+                            await pay(await api("resume", { id: o.id }));
+                          })
+                        }
+                      >
+                        {o.processing
+                          ? "Check payment status"
+                          : o.payment === "Failed"
+                            ? "Try another card"
+                            : "Resume payment"}{" "}
+                        {!o.processing &&
+                          o.data.charge &&
+                          rupees(o.data.charge.amount)}
+                      </Button>
+                    )}
                   {o.status === "Pending Payment" && !o.processing && (
                     <button
                       disabled={busy}
